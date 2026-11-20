@@ -238,6 +238,25 @@ describe('SimConfigProvider regex fallback', () => {
     }
   });
 
+  it('scans S_pre.mk, trickify.mk, and S_post.mk too, in the same order the real build includes them', async () => {
+    const provider = makeProvider();
+    const simRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vscode-trick-prepost-'));
+    try {
+      fs.mkdirSync(path.join(simRoot, 'pre_models'));
+      fs.mkdirSync(path.join(simRoot, 'trickify_models'));
+      fs.mkdirSync(path.join(simRoot, 'post_models'));
+      fs.writeFileSync(path.join(simRoot, 'S_pre.mk'), 'TRICK_CXXFLAGS += -I./pre_models\n');
+      fs.writeFileSync(path.join(simRoot, 'trickify.mk'), 'TRICK_CXXFLAGS += -I./trickify_models\n');
+      fs.writeFileSync(path.join(simRoot, 'S_post.mk'), 'TRICK_CXXFLAGS += -I./post_models\n');
+      const config = await (provider as any).resolveViaRegex(simRoot, TRICK_HOME);
+      assert.ok(config.cxxIncludes.includes(path.join(simRoot, 'pre_models')));
+      assert.ok(config.cxxIncludes.includes(path.join(simRoot, 'trickify_models')));
+      assert.ok(config.cxxIncludes.includes(path.join(simRoot, 'post_models')));
+    } finally {
+      fs.rmSync(simRoot, { recursive: true, force: true });
+    }
+  });
+
   it('skips a missing/unresolvable include rather than failing the whole parse', async () => {
     const provider = makeProvider();
     const simRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vscode-trick-badinclude-'));

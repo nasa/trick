@@ -12,7 +12,8 @@ import { SimConfigProvider } from './simConfig';
  * A SimObject class can only be defined in two kinds of file: the sim's own
  * `S_define`, or a `.sm` file reachable from it - either under the sim root
  * itself, or under one of the directories `TRICK_SFLAGS` resolves to (from
- * that sim's `S_overrides.mk`, same as `SimConfig.sIncludes`). So a sim
+ * that sim's `S_pre.mk`/`S_overrides.mk`/`S_post.mk`, same as
+ * `SimConfig.sIncludes`). So a sim
  * object type name is resolved with a direct, bounded text search over that
  * small set of files first: the current document, then `S_define`, then
  * `.sm` files under the sim root and `sIncludes`. This is both faster and

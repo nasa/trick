@@ -59,7 +59,7 @@ export class SimConfigProvider implements vscode.Disposable {
   constructor(output: vscode.OutputChannel) {
     this.output = output;
     this.watcher = vscode.workspace.createFileSystemWatcher(
-      '**/{S_overrides.mk,S_define,trickify.mk,S_post.mk}'
+      '**/{S_pre.mk,S_overrides.mk,S_define,trickify.mk,S_post.mk}'
     );
     const invalidate = (uri: vscode.Uri) => {
       const simRoot = path.dirname(uri.fsPath);
@@ -384,7 +384,6 @@ export class SimConfigProvider implements vscode.Disposable {
   }
 
   private resolveViaRegex(simRoot: string, trickHome: string | undefined): SimConfig {
-    const overridesPath = path.join(simRoot, 'S_overrides.mk');
     const raw: Record<string, string> = {
       TRICK_CFLAGS: '',
       TRICK_CXXFLAGS: '',
@@ -403,13 +402,21 @@ export class SimConfigProvider implements vscode.Disposable {
       raw.TRICK_SYSTEM_CFLAGS = raw.TRICK_SYSTEM_CXXFLAGS;
     }
 
-    if (fs.existsSync(overridesPath)) {
-      const values: Record<string, string> = {};
-      this.parseMakeFragment(overridesPath, simRoot, trickHome, values, new Set());
-      for (const key of ['TRICK_CFLAGS', 'TRICK_CXXFLAGS', 'TRICK_SFLAGS', 'TRICK_PYTHON_PATH']) {
-        if (values[key] !== undefined) {
-          raw[key] = values[key];
-        }
+    // Mirrors trick-vars.mk's include order (itself mirroring bin/trick-CP):
+    // S_pre.mk, S_overrides.mk, trickify.mk, S_post.mk - all four are sim-dir
+    // hooks a sim can use to add TRICK_C(XX)FLAGS/TRICK_SFLAGS/
+    // TRICK_PYTHON_PATH, not just S_overrides.mk. parseMakeFragment no-ops on
+    // whichever of these don't exist, and a single `values` accumulator
+    // across all four means a later file's `+=` appends onto an earlier
+    // file's value, same as make would see it.
+    const visited = new Set<string>();
+    const values: Record<string, string> = {};
+    for (const name of ['S_pre.mk', 'S_overrides.mk', 'trickify.mk', 'S_post.mk']) {
+      this.parseMakeFragment(path.join(simRoot, name), simRoot, trickHome, values, visited);
+    }
+    for (const key of ['TRICK_CFLAGS', 'TRICK_CXXFLAGS', 'TRICK_SFLAGS', 'TRICK_PYTHON_PATH']) {
+      if (values[key] !== undefined) {
+        raw[key] = values[key];
       }
     }
 
@@ -628,7 +635,8 @@ export function isInNestedRepo(simRoot: string, workspaceRoot: string | undefine
  * fallback, which - unlike resolveViaMake, which gets TRICK_CXX/TRICK_CC for
  * real from Makefile.common (itself defaulting to ${CXX:-g++}/${CC:-gcc}
  * when not overridden) - never sets TRICK_CXX/TRICK_CC at all, since it only
- * scans S_overrides.mk text for the three flag variables.
+ * scans S_pre.mk/S_overrides.mk/trickify.mk/S_post.mk text for the three flag
+ * variables.
  *
  * Without *some* compilerPath, cpptools has nothing to query for the C++
  * standard library's own include paths, so every `<...>` system header -

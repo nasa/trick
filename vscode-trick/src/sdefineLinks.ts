@@ -101,7 +101,7 @@ export class TrickIncludeDiagnostics implements vscode.Disposable {
       const flagVar = inc.hashes === '#' ? 'TRICK_SFLAGS' : 'TRICK_CFLAGS/TRICK_CXXFLAGS';
       const diagnostic = new vscode.Diagnostic(
         range,
-        `Cannot resolve ${inc.hashes}include "${inc.target}" - not found relative to this file or in ${flagVar} search paths from S_overrides.mk.`,
+        `Cannot resolve ${inc.hashes}include "${inc.target}" - not found relative to this file or in ${flagVar} search paths from S_pre.mk/S_overrides.mk/S_post.mk.`,
         vscode.DiagnosticSeverity.Warning
       );
       diagnostic.source = 'trick';

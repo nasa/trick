@@ -21,7 +21,8 @@ Trick View, and Sim Control Panel).
   `collect`, `job_class_order`, and `create_connections`.
 - **Ctrl+click navigation** on `#include`/`##include` lines in `S_define`/`.sm` files,
   resolved against the owning sim's `TRICK_CFLAGS`/`TRICK_CXXFLAGS`/`TRICK_SFLAGS`
-  (from that sim's `S_overrides.mk`) as well as Trick's own system include paths.
+  (from that sim's `S_pre.mk`/`S_overrides.mk`/`S_post.mk`) as well as Trick's own
+  system include paths.
 - **Unresolved-include diagnostics** when a target can't be found in any of the above.
 - **Ctrl+click / Go to Definition** on sim object types in `S_define`/`.sm` files
   (e.g. `IHM::SimObject ihm;`) jumps straight to the real `class IHM::SimObject`
@@ -75,7 +76,8 @@ Trick View, and Sim Control Panel).
   that Pylance can't resolve at all. The stub stays one click away via **Go to
   Declaration**/Peek.
 - **`TRICK_PYTHON_PATH` support**: each sim's `TRICK_PYTHON_PATH` (set in
-  `S_overrides.mk`) plus `<simRoot>/Modified_data` and `$TRICK_HOME/share/trick/pymods`
+  `S_pre.mk`/`S_overrides.mk`/`trickify.mk`/`S_post.mk`) plus `<simRoot>/Modified_data`
+  and `$TRICK_HOME/share/trick/pymods`
   — a subset of the directories Trick's input processor adds to `sys.path` before
   running `input.py` — are kept in sync with `python.analysis.extraPaths`, so a real
   `import` that only resolves through one of those paths (e.g. `import ParseJson as
@@ -169,7 +171,7 @@ watched variable, rather than entries in the Command Palette.
 | Setting | Default | Description |
 |---|---|---|
 | `trick.home` | `""` | Explicit path to `TRICK_HOME`. Leave empty to auto-detect. |
-| `trick.useMakeForFlags` | `true` | Resolve flags by invoking `make` against Trick's own makefiles (exact). Disable for a best-effort regex parse of `S_overrides.mk` only. |
+| `trick.useMakeForFlags` | `true` | Resolve flags by invoking `make` against Trick's own makefiles (exact). Disable for a best-effort regex parse of `S_pre.mk`/`S_overrides.mk`/`trickify.mk`/`S_post.mk` only. |
 | `trick.cppStandard` | `""` | Override the C++ standard reported to the C/C++ extension. Leave empty to infer from `-std=` flags. |
 | `trick.python.generateStubs` | `true` | Generate a `trick.*` stub and `__builtins__.pyi` per workspace folder for Pylance. Disable if you don't want files written into the workspace. |
 
@@ -197,8 +199,8 @@ the Command Palette for any of them.
   on input (a stray `read`, a password prompt from something it shells out to) fails
   fast instead of hanging.
 - **Trick: Refresh Sim Configuration** — clears cached per-sim include paths and
-  re-resolves them (use after editing `S_overrides.mk` if it isn't picked up
-  automatically).
+  re-resolves them (use after editing `S_pre.mk`/`S_overrides.mk`/`S_post.mk` if it
+  isn't picked up automatically).
 - **Trick: Show Resolved Include Paths** — opens a JSON view of the include paths,
   defines, and standard resolved for the sim containing the active file, and whether
   they came from `make` or the regex fallback.
@@ -255,8 +257,8 @@ one of two ways, in order:
 
 1. **Invoking `make`** against the sim (`trick.useMakeForFlags`, default on) - exact,
    but requires `TRICK_HOME` to be resolvable (see Requirements above) *and* every
-   environment variable the sim's own `S_overrides.mk`/included makefiles need to
-   build at all. For a sim that wraps a separate package (e.g.
+   environment variable the sim's own `S_pre.mk`/`S_overrides.mk`/`S_post.mk`/included
+   makefiles need to build at all. For a sim that wraps a separate package (e.g.
    [TrickHLA](https://github.com/nasa/TrickHLA), which requires `TRICKHLA_HOME`,
    `RTI_HOME`, and `RTI_VENDOR`), that means those variables must be set in whatever
    process launched VS Code itself - not just a terminal opened afterward inside it,
@@ -266,12 +268,13 @@ one of two ways, in order:
    a required variable points at something that isn't actually installed (no RTI on
    the machine, say), `make` fails outright and resolution falls through to the regex
    fallback below for that sim.
-2. **A best-effort regex scan of `S_overrides.mk`** (used when `make` fails, or when
-   `trick.useMakeForFlags` is off): looks for `TRICK_C(XX)?FLAGS`/`TRICK_SFLAGS`/
-   `TRICK_PYTHON_PATH` assignments, following `include`/`-include` directives into
-   other makefiles the same way (so a sim whose real flags live in an included
-   package makefile, like TrickHLA's `S_hla.mk`, still picks them up). This is a text
-   scan, not a `make` evaluation, so it has real gaps:
+2. **A best-effort regex scan of `S_pre.mk`, `S_overrides.mk`, `trickify.mk`, and
+   `S_post.mk`** (used when `make` fails, or when `trick.useMakeForFlags` is off):
+   looks for `TRICK_C(XX)?FLAGS`/`TRICK_SFLAGS`/`TRICK_PYTHON_PATH` assignments across
+   all four, in the same order the real build includes them, following
+   `include`/`-include` directives into other makefiles the same way (so a sim whose
+   real flags live in an included package makefile, like TrickHLA's `S_hla.mk`, still
+   picks them up). This is a text scan, not a `make` evaluation, so it has real gaps:
    - `ifeq`/`ifdef` conditionals aren't evaluated - every assignment is applied
      regardless of which branch would actually be taken, so a flag gated on a
      condition that wouldn't hold (e.g. a different RTI vendor's include path) may be

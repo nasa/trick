@@ -54,7 +54,7 @@ function discoverCommands(packageJSON: { contributes?: { commands?: PackageJsonC
  */
 const COMMAND_DESCRIPTIONS: Record<string, string> = {
   'trick.refreshSimConfiguration':
-    'Clears cached per-sim include paths and re-resolves them. Use after editing S_overrides.mk if it isn\'t picked up automatically.',
+    'Clears cached per-sim include paths and re-resolves them. Use after editing S_pre.mk/S_overrides.mk/S_post.mk if it isn\'t picked up automatically.',
   'trick.showResolvedIncludePaths':
     'Opens a JSON view of the include paths, defines, and C++ standard resolved for the sim containing the active file, and whether they came from make or the regex fallback.',
   'trick.updateEnvironmentFromShell':
