@@ -36,7 +36,12 @@ Module._load = function (request: string, ...rest: unknown[]) {
 };
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { generateTrickStub, parseSimObjectNames, generateBuiltinsStub } = require('../pythonStubs');
+const {
+  generateTrickStub,
+  parseSimObjectNames,
+  generateBuiltinsStub,
+  STATIC_TRICK_SUBMODULES,
+} = require('../pythonStubs');
 
 const REPO_ROOT = path.resolve(__dirname, '../../..');
 const CURATED_PATH = path.join(__dirname, '..', '..', 'python', 'trick-curated.pyi');
@@ -94,6 +99,25 @@ describe('pythonStubs', () => {
       }
 
       assertValidPython(stub);
+    });
+  });
+
+  describe('STATIC_TRICK_SUBMODULES', () => {
+    it('names real, valid-Python files under share/trick/swig (the ones swig_make.pm copies into every trick.zip)', function () {
+      const swigDir = path.join(REPO_ROOT, 'share/trick/swig');
+      if (!fs.existsSync(swigDir)) {
+        this.skip();
+      }
+      for (const name of STATIC_TRICK_SUBMODULES as string[]) {
+        const filePath = path.join(swigDir, name);
+        assert.ok(fs.existsSync(filePath), `expected ${filePath} to exist`);
+        assertValidPython(fs.readFileSync(filePath, 'utf8'));
+      }
+    });
+
+    it('does not duplicate sim_services.py/shortcuts.py, which are merged into trick/__init__.pyi instead', () => {
+      assert.ok(!(STATIC_TRICK_SUBMODULES as string[]).includes('sim_services.py'));
+      assert.ok(!(STATIC_TRICK_SUBMODULES as string[]).includes('shortcuts.py'));
     });
   });
 

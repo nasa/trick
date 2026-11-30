@@ -54,7 +54,12 @@ Trick View, and Sim Control Panel).
   `binascii` (pre-imported by Trick's input processor before input.py runs) and
   declaring each sim's object names (including `IntegLoop`s, e.g. `armIntegLoop`),
   so the Python extension's IntelliSense (Pylance) offers completions/hover for
-  `trick.*` and stops flagging `trick`/sim objects/those modules as undefined.
+  `trick.*` and stops flagging `trick`/sim objects/those modules as undefined. The
+  handful of plain (not per-sim-generated) submodules every sim's `trick.zip` bundles
+  alongside those two - `trick.unit_test`, `trick.exception`, `trick.swig_int`,
+  `trick.swig_double`, `trick.swig_ref` - are copied verbatim into the generated
+  `trick` package too, so e.g. `from trick.unit_test import *` resolves as a real
+  submodule instead of an unresolved import.
   Generated from sims not inside a git submodule or other nested clone, same
   scoping and same reason as the C/C++ IntelliSense above; a nested sim's object
   names join once a file inside it is opened.
