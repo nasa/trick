@@ -76,12 +76,15 @@ Trick View, and Sim Control Panel).
   that Pylance can't resolve at all. The stub stays one click away via **Go to
   Declaration**/Peek.
 - **`TRICK_PYTHON_PATH` support**: each sim's `TRICK_PYTHON_PATH` (set in
-  `S_pre.mk`/`S_overrides.mk`/`trickify.mk`/`S_post.mk`) plus `<simRoot>/Modified_data`
-  and `$TRICK_HOME/share/trick/pymods`
-  — a subset of the directories Trick's input processor adds to `sys.path` before
-  running `input.py` — are kept in sync with `python.analysis.extraPaths`, so a real
-  `import` that only resolves through one of those paths (e.g. `import ParseJson as
-  pj`) works the same in Pylance as it does at runtime. The sim root itself is
+  `S_pre.mk`/`S_overrides.mk`/`trickify.mk`/`S_post.mk`), `<simRoot>/Modified_data`,
+  `$TRICK_HOME/share/trick/pymods`, `<simRoot>/trick.zip` (if the sim's been built with
+  one), a `VIRTUAL_ENV` site-packages directory (if `VIRTUAL_ENV` is set), and the
+  host's own `PYTHONPATH` — every directory (or zip file) Trick's input processor
+  itself resolves onto `sys.path` before running `input.py`, directly or via plain
+  CPython startup behavior for `PYTHONPATH` — are kept in sync with
+  `python.analysis.extraPaths`, so a real `import` that only resolves through one of
+  those paths (e.g. `import ParseJson as pj`) works the same in Pylance as it does at
+  runtime. The sim root itself is
   deliberately left out, even though Trick's input processor adds it too: unlike
   these, a sim root can contain build output, every `RUN_*` directory, and other
   large generated trees that Pylance's `extraPaths` indexer will try to crawl in
