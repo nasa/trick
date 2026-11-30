@@ -299,7 +299,6 @@ sub get_s_source_deps() {
             next if ( $word =~ /^\/usr\/include/ );
             next if ( $word =~ /^\/usr\/local\/include/ );
 
-            # skip Trick headers
             my $trick_home = $ENV{'TRICK_HOME'};
             next if ( $word =~ /^\Q$trick_home\/include/ );
             next if ( $word =~ /^\Q$trick_home\/trick_source/ );
