@@ -140,18 +140,6 @@ if(TRICK_ENABLE_GSL)
     set_package_properties(GSL PROPERTIES PURPOSE "GSL random number generators")
 endif()
 
-if(TRICK_ENABLE_CIVETWEB)
-    # Prefer CivetWeb's own package; fall back to searching for a
-    # makefile-built installation.
-    find_package(civetweb CONFIG QUIET)
-    if(TARGET civetweb::civetweb-cpp)
-        set_package_properties(civetweb PROPERTIES PURPOSE "Web server (libtrickCivet)")
-    else()
-        find_package(CivetWeb MODULE REQUIRED)
-        set_package_properties(CivetWeb PROPERTIES PURPOSE "Web server (libtrickCivet)")
-    endif()
-endif()
-
 if(TRICK_ENABLE_DOCS)
     find_package(Doxygen REQUIRED)
     set_package_properties(Doxygen PROPERTIES PURPOSE "Reference documentation")

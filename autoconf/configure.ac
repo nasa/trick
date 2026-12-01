@@ -68,27 +68,6 @@ AC_ARG_ENABLE([offline],
 )
 AC_SUBST([TRICK_OFFLINE])
 
-# AC_ARG_ENABLE([civet],
-#   AS_HELP_STRING([--enable-civet], [Compile Trick with webserver capabilites.]),
-#   AS_IF([test "x$enable_civet" = xyes],
-#     [
-#     TRICK_DISABLE_CIVET="0"
-#     ],
-#     [TRICK_DISABLE_CIVET="1"]
-#   ),
-#   [TRICK_DISABLE_CIVET="0"]
-# )
-# AC_SUBST([TRICK_DISABLE_CIVET])
-
-# If offline is specified, set some compilation flags
-# AC_ARG_ENABLE([offline],
-#   AS_HELP_STRING([--enable-offline], [Compile Trick in offline mode. Un-tar the trick-offline directory in TRICK_HOME to use this feature]),
-#   AS_IF([test "x$enable_offline" = xyes],
-#     [TRICK_DISABLE_CIVET="1"],
-#   ),
-# )
-# AC_SUBST([TRICK_OFFLINE])
-
 dnl look for programs we need to compile and run
 AC_PROG_AWK
 AC_PROG_CC
@@ -337,7 +316,6 @@ dnl process the other optional command line arguments
 TR_HDF5_HOME([])
 TR_GSL_HOME([])
 TR_GTEST([])
-TR_CIVETWEB_HOME([])
 TR_ER7_UTILS([])
 
 AC_CONFIG_FILES([share/trick/makefiles/config_user.mk])

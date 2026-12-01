@@ -39,8 +39,7 @@ Simulations depend on the following from an installed Trick:
 - These static archives: `libtrick`, `libtrick_pyip`, `libtrick_mm`,
   `libtrick_comm`, `libtrick_math`, `libtrick_units`,
   `libtrick_connection_handlers`, `libtrick_optimization`,
-  `libtrick_var_binary_parser`, and optionally `liber7_utils` and
-  `libtrickCivet`.
+  `libtrick_var_binary_parser`, and optionally `liber7_utils`.
 - The variables in `share/trick/makefiles/config_user.mk`, and the values
   `Makefile.common` derives from them (`TRICK_LIBS`, `TRICK_EXEC_LINK_LIBS`,
   `TRICK_SYSTEM_CXXFLAGS`, and others).
@@ -174,7 +173,6 @@ dependencies are required.
 | `TRICK_ENABLE_X11_APPS` | `ON` | built when X11 was detected |
 | `TRICK_ENABLE_HDF5` | `OFF` | `--with-hdf5`, or detected |
 | `TRICK_ENABLE_GSL` | `OFF` | `--with-gsl`, or detected |
-| `TRICK_ENABLE_CIVETWEB` | `OFF` | `--with-civetweb`, or detected |
 | `TRICK_ENABLE_DOCS` | `OFF` | `make doxygen` |
 | `BUILD_TESTING` | `OFF` | `--with-gtest`, or detected |
 
@@ -200,8 +198,8 @@ to select a specific Bison installation; it must be version 3.0 or newer.
 
 - `trick_headers` (`Trick::headers`): the include paths `include/` and
   `include/trick/compat`, a C++14 minimum, and the definitions Trick's headers test:
-  `TRICK_VER`, `TRICK_MINOR`, `USE_ER7_UTILS_INTEGRATORS`, `_HAVE_GSL`, and
-  `USE_CIVETWEB`. With er7_utils enabled, it also adds `trick_source`, where
+  `TRICK_VER`, `TRICK_MINOR`, `USE_ER7_UTILS_INTEGRATORS`, and `_HAVE_GSL`.
+  With er7_utils enabled, it also adds `trick_source`, where
   the `er7_utils/...` headers that Trick's integrator headers include are
   found. Simulation make builds receive the same include paths and definitions
   through `TRICK_SYSTEM_CXXFLAGS`, but no `-std=` flag; they use the compiler's
@@ -292,7 +290,7 @@ still pass, and each should be fixed separately.
 4. ICG code generation, parsers, `libtrick`, and `libtrick_mm`.
 5. SWIG and `libtrick_pyip`.
 6. The install tree, `config_user.mk`, and an exported CMake package.
-7. Data products, Java, CivetWeb, and documentation. The Make build compiles
+7. Data products, Java, and documentation. The Make build compiles
    data products without `-std`, so they use the compiler's default C++
    dialect (gnu++14 with GCC 8.5, gnu++17 with GCC 11 and later). Match it for
    parity, or decide to move them to C++17.

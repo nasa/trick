@@ -33,7 +33,7 @@
 # -----------------------------------------------------------------------------
 
 # Targets that run real tests, some of which print expected errors.
-NO_WRAP_GOALS := test unit_test sim_test test32 sim_test32 pytest code-coverage
+NO_WRAP_GOALS := test unit_test sim_test test32 sim_test32 code-coverage
 
 # Detect -n, -q and -t in the single-letter flag word of MAKEFLAGS.
 SHORT_FLAGS := $(firstword $(filter-out -% %=%,$(MAKEFLAGS)))
@@ -243,10 +243,6 @@ ifeq ($(USE_JAVA), 1)
 all: java
 endif
 
-ifeq ($(USE_CIVETWEB), 1)
-all: civetweb
-endif
-
 #-------------------------------------------------------------------------------
 # 1.1 Build Trick-core
 no_dp: $(TRICK_LIB) $(TRICK_SWIG_LIB)
@@ -312,15 +308,6 @@ dp: ${TRICK_HOME}/trick_source/trick_utils/units
 
 #-------------------------------------------------------------------------------
 #
-
-#-------------------------------------------------------------------------------
-# 1.2 Build Trick's CivetWeb webserver.
-
-.PHONY: civetweb
-civetweb: ${TRICK_LIB_DIR}/libtrickCivet.a
-
-${TRICK_LIB_DIR}/libtrickCivet.a:
-	$(MAKE) -C ${TRICK_HOME}/trick_source/web/CivetServer
 
 #-------------------------------------------------------------------------------
 # 1.3 Build Trick's Java Tools
@@ -396,9 +383,6 @@ sim_test:
 
 sim_test32:
 	@ $(MAKE) -f test_overrides.mk sim_test32
-
-pytest:
-	make -C share/trick/pymods/trick
 
 COVERAGE_DIRS = trick_source/sim_services \
 				trick_source/trick_utils/var_binary_parser \

@@ -35,8 +35,7 @@ target_compile_definitions(trick_headers INTERFACE
     TRICK_VER=${PROJECT_VERSION_MAJOR}
     TRICK_MINOR=${PROJECT_VERSION_MINOR}
     $<$<BOOL:${TRICK_ENABLE_ER7_UTILS}>:USE_ER7_UTILS_INTEGRATORS>
-    $<$<BOOL:${TRICK_ENABLE_GSL}>:_HAVE_GSL>
-    $<$<BOOL:${TRICK_ENABLE_CIVETWEB}>:USE_CIVETWEB>)
+    $<$<BOOL:${TRICK_ENABLE_GSL}>:_HAVE_GSL>)
 
 # trick_build_options: settings for compiling Trick itself that are not passed
 # on to anything that links against Trick. Link it with
