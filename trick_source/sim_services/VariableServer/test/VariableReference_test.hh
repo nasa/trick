@@ -72,6 +72,11 @@ class EnumObject
         {
             a
         };
+        // Only used as a vector element type, so no other member registers it with the MemoryManager first
+        enum class VectorOnly : int8_t
+        {
+            a
+        };
 
         UC uc;
         SC sc;
@@ -82,6 +87,10 @@ class EnumObject
         UL ul;
         SL sl;
         SC sc_arr[3];
+        std::vector<SS> signed_codes;
+        std::vector<US> unsigned_codes;
+        std::vector<VectorOnly> vector_only_codes;
+        std::vector<SS> delays; /* s Same element type as signed_codes but with units */
 };
 
 /*

@@ -327,3 +327,63 @@ TEST_F(VariableReference_test, writeValueAscii_enum_arr)
     // ACT/ASSERT
     EXPECT_EQ(writeEnumAscii("obj.sc_arr"), "-1,-2,-3");
 }
+
+TEST_F(VariableReference_test, writeValueAscii_enum_stl_elements)
+{
+    // ARRANGE
+    EnumObject obj { };
+    obj.signed_codes.push_back(static_cast<EnumObject::SS>(-1));
+    obj.unsigned_codes.push_back(static_cast<EnumObject::US>(40000));
+    ASSERT_NE(memmgr->declare_extern_var(&obj, "EnumObject obj"), nullptr);
+
+    Trick::VariableReference first("obj.signed_codes[0]");
+    auto read_first = [&]
+    {
+        std::stringstream out;
+        first.stageValue();
+        first.prepareForWrite();
+        first.writeValueAscii(out);
+        return out.str();
+    };
+
+    // ACT/ASSERT
+    EXPECT_EQ(read_first(), "-1");
+    // Looking up an element of a different enum type must not change how the first one is written
+    EXPECT_EQ(writeEnumAscii("obj.unsigned_codes[0]"), "40000");
+    EXPECT_EQ(read_first(), "-1");
+}
+
+TEST_F(VariableReference_test, writeValueAscii_enum_stl_element_of_unregistered_enum)
+{
+    // ARRANGE
+    EnumObject obj { };
+    obj.vector_only_codes.push_back(static_cast<EnumObject::VectorOnly>(-5));
+    obj.vector_only_codes.push_back(static_cast<EnumObject::VectorOnly>(7));
+    ASSERT_NE(memmgr->declare_extern_var(&obj, "EnumObject obj"), nullptr);
+
+    // ACT/ASSERT
+    EXPECT_EQ(writeEnumAscii("obj.vector_only_codes[0]"), "-5");
+    EXPECT_EQ(writeEnumAscii("obj.vector_only_codes[1]"), "7");
+}
+
+TEST_F(VariableReference_test, enum_stl_element_keeps_container_units)
+{
+    // ARRANGE
+    EnumObject obj { };
+    obj.signed_codes.push_back(static_cast<EnumObject::SS>(1));
+    obj.delays.push_back(static_cast<EnumObject::SS>(2));
+    ASSERT_NE(memmgr->declare_extern_var(&obj, "EnumObject obj"), nullptr);
+
+    // ACT
+    REF2* delay_ref = memmgr->ref_attributes("obj.delays[0]");
+    REF2* code_ref  = memmgr->ref_attributes("obj.signed_codes[0]");
+
+    // ASSERT
+    // Elements of the same enum type keep the units of their own container
+    ASSERT_NE(delay_ref, nullptr);
+    ASSERT_NE(code_ref, nullptr);
+    EXPECT_STREQ(delay_ref->attr->units, "s");
+    EXPECT_STREQ(code_ref->attr->units, "1");
+    free(delay_ref);
+    free(code_ref);
+}

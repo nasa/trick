@@ -115,7 +115,9 @@ TRICK_TYPE Trick::ReferenceUtils::effective_data_type(const REF2* ref)
     TRICK_TYPE type = effective_trick_type(ref);
     if (type != TRICK_ENUMERATED)
         return type;
-    // STL enum elements are sized as int (see stl_elem_type_size) and carry no ENUM_ATTR here.
+    // STL enum elements resolved by ref_dim have their own enum ATTRIBUTES and are handled like other enums.
+    // A TRICK_STL attr here means the element's enum attributes weren't found, so the element is sized as int
+    // (see stl_elem_type_size) and carries no ENUM_ATTR.
     // int sized enums stay TRICK_ENUMERATED, read as int, so existing logs keep their type. Plain enums
     // with no negative values have an unsigned int underlying type, so the unsigned flag is not used here.
     if (ref->attr->type == TRICK_STL || ref->attr->size == sizeof(int))

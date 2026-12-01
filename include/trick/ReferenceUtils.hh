@@ -33,10 +33,10 @@ namespace Trick
             static TRICK_TYPE enum_underlying_type(const ATTRIBUTES* attr);
 
             // Returns the effective TRICK_TYPE with non-int sized enums resolved to their underlying type:
-            //   TRICK_ENUMERATED in an STL container       -> TRICK_ENUMERATED (read as int)
-            //   TRICK_ENUMERATED of size 4 bytes           -> TRICK_ENUMERATED (read as int)
-            //   TRICK_ENUMERATED of size 1, 2, or 8 bytes  -> enum_underlying_type(attr)
-            //   everything else                            -> effective_trick_type(ref)
+            //   TRICK_ENUMERATED STL element without enum attributes -> TRICK_ENUMERATED (read as int)
+            //   TRICK_ENUMERATED of size 4 bytes                     -> TRICK_ENUMERATED (read as int)
+            //   TRICK_ENUMERATED of size 1, 2, or 8 bytes            -> enum_underlying_type(attr)
+            //   everything else                                      -> effective_trick_type(ref)
             static TRICK_TYPE effective_data_type(const REF2* ref);
 
             // Formats the enum value at address into buf as a number in the type from effective_data_type(ref).
