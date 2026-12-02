@@ -102,7 +102,16 @@ int Trick::DRHDF5::format_specific_init() {
         switch (Trick::ReferenceUtils::effective_data_type(rec_buffer[ii]->ref))
         {
         case TRICK_CHARACTER:
-            datatype = H5T_NATIVE_CHAR;
+            // An enum maps to TRICK_CHARACTER only when its 1-byte underlying type is signed, so it is stored
+            // as signed char. Other variables keep char, whose signedness depends on the platform.
+            if (Trick::ReferenceUtils::effective_trick_type(rec_buffer[ii]->ref) == TRICK_ENUMERATED)
+            {
+                datatype = H5T_NATIVE_SCHAR;
+            }
+            else
+            {
+                datatype = H5T_NATIVE_CHAR;
+            }
             break;
         case TRICK_UNSIGNED_CHARACTER:
             datatype = H5T_NATIVE_UCHAR;
