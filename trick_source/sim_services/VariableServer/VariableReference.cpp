@@ -515,10 +515,19 @@ int Trick::VariableReference::writeValueAscii( std::ostream& out ) const {
         case TRICK_ENUMERATED:
         {
             // Enums are written as numbers in the width and signedness of their underlying type
-            // 32 bytes fits any 64-bit value (at most 20 characters) plus the terminating null
-            char enum_buf[32];
-            Trick::ReferenceUtils::format_enum_value(enum_buf, sizeof(enum_buf), _var_info, buf_ptr);
-            out << enum_buf;
+            if (_conversion_factor != cv_get_trivial())
+            {
+                // Apply requested units the same way as for other integer types
+                out << (long long)cv_convert_double(_conversion_factor,
+                                                    Trick::ReferenceUtils::enum_value_as_double(_var_info, buf_ptr));
+            }
+            else
+            {
+                // 32 bytes fits any 64-bit value (at most 20 characters) plus the terminating null
+                char enum_buf[32];
+                Trick::ReferenceUtils::format_enum_value(enum_buf, sizeof(enum_buf), _var_info, buf_ptr);
+                out << enum_buf;
+            }
             break;
         }
 

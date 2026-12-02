@@ -146,3 +146,33 @@ int Trick::ReferenceUtils::format_enum_value(char* buf, size_t buf_size, const R
         return snprintf(buf, buf_size, "%d", *((const int*)address));
     }
 }
+
+// Read a T from address with memcpy, which is valid whatever type the stored bytes were written as.
+template <typename T> static T read_value(const void* address)
+{
+    T value;
+    memcpy(&value, address, sizeof(T));
+    return value;
+}
+
+// Read an enum value as a double in the width and signedness of its underlying type.
+double Trick::ReferenceUtils::enum_value_as_double(const REF2* ref, const void* address)
+{
+    switch (effective_data_type(ref))
+    {
+    case TRICK_CHARACTER:
+        return read_value<signed char>(address);
+    case TRICK_UNSIGNED_CHARACTER:
+        return read_value<unsigned char>(address);
+    case TRICK_SHORT:
+        return read_value<short>(address);
+    case TRICK_UNSIGNED_SHORT:
+        return read_value<unsigned short>(address);
+    case TRICK_LONG_LONG:
+        return (double)read_value<long long>(address);
+    case TRICK_UNSIGNED_LONG_LONG:
+        return (double)read_value<unsigned long long>(address);
+    default:
+        return read_value<int>(address);
+    }
+}

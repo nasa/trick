@@ -42,6 +42,10 @@ namespace Trick
             // Formats the enum value at address into buf as a number in the type from effective_data_type(ref).
             // Returns the snprintf result.
             static int format_enum_value(char* buf, size_t buf_size, const REF2* ref, const void* address);
+
+            // Returns the enum value at address as a double, read in the type from effective_data_type(ref).
+            // Used to apply units conversion to enum values.
+            static double enum_value_as_double(const REF2* ref, const void* address);
     };
 
 } // namespace Trick

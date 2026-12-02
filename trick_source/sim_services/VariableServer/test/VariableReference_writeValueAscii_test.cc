@@ -387,3 +387,34 @@ TEST_F(VariableReference_test, enum_stl_element_keeps_container_units)
     free(delay_ref);
     free(code_ref);
 }
+
+// Writes the value of name through the variable server in the requested units and returns it
+static std::string writeEnumAsciiInUnits(const char* name, const char* units)
+{
+    Trick::VariableReference ref(name);
+    std::stringstream ss;
+    ref.setRequestedUnits(units);
+    ref.stageValue();
+    ref.prepareForWrite();
+    ref.writeValueAscii(ss);
+    return ss.str();
+}
+
+TEST_F(VariableReference_test, writeValueAscii_enum_units)
+{
+    // ARRANGE
+    EnumObject obj { };
+    obj.retry_delay = EnumObject::RetryDelay::normal;
+    obj.sc_delay    = static_cast<EnumObject::SC>(-2);
+    obj.ul_delay    = static_cast<EnumObject::UL>(5000000000ull);
+    obj.delays.push_back(static_cast<EnumObject::SS>(-3));
+    ASSERT_NE(memmgr->declare_extern_var(&obj, "EnumObject obj"), nullptr);
+
+    // ACT/ASSERT
+    EXPECT_EQ(writeEnumAsciiInUnits("obj.retry_delay", "ms"), "2000 {ms}");
+    EXPECT_EQ(writeEnumAsciiInUnits("obj.sc_delay", "ms"), "-2000 {ms}");
+    EXPECT_EQ(writeEnumAsciiInUnits("obj.ul_delay", "ms"), "5000000000000 {ms}");
+    EXPECT_EQ(writeEnumAsciiInUnits("obj.delays[0]", "ms"), "-3000 {ms}");
+    // Without requested units the value is written as is
+    EXPECT_EQ(writeEnumAscii("obj.retry_delay"), "2");
+}
