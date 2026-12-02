@@ -125,34 +125,34 @@ TRICK_TYPE Trick::ReferenceUtils::effective_data_type(const REF2* ref)
     return enum_underlying_type(ref->attr);
 }
 
-// Format an enum value as a number in the width and signedness of its underlying type.
-int Trick::ReferenceUtils::format_enum_value(char* buf, size_t buf_size, const REF2* ref, const void* address)
-{
-    switch (effective_data_type(ref))
-    {
-    case TRICK_CHARACTER:
-        return snprintf(buf, buf_size, "%d", *((const signed char*)address));
-    case TRICK_UNSIGNED_CHARACTER:
-        return snprintf(buf, buf_size, "%u", *((const unsigned char*)address));
-    case TRICK_SHORT:
-        return snprintf(buf, buf_size, "%d", *((const short*)address));
-    case TRICK_UNSIGNED_SHORT:
-        return snprintf(buf, buf_size, "%u", *((const unsigned short*)address));
-    case TRICK_LONG_LONG:
-        return snprintf(buf, buf_size, "%lld", *((const long long*)address));
-    case TRICK_UNSIGNED_LONG_LONG:
-        return snprintf(buf, buf_size, "%llu", *((const unsigned long long*)address));
-    default:
-        return snprintf(buf, buf_size, "%d", *((const int*)address));
-    }
-}
-
 // Read a T from address with memcpy, which is valid whatever type the stored bytes were written as.
 template <typename T> static T read_value(const void* address)
 {
     T value;
     memcpy(&value, address, sizeof(T));
     return value;
+}
+
+// Format an enum value as a number in the width and signedness of its underlying type.
+int Trick::ReferenceUtils::format_enum_value(char* buf, size_t buf_size, const REF2* ref, const void* address)
+{
+    switch (effective_data_type(ref))
+    {
+    case TRICK_CHARACTER:
+        return snprintf(buf, buf_size, "%d", read_value<signed char>(address));
+    case TRICK_UNSIGNED_CHARACTER:
+        return snprintf(buf, buf_size, "%u", read_value<unsigned char>(address));
+    case TRICK_SHORT:
+        return snprintf(buf, buf_size, "%d", read_value<short>(address));
+    case TRICK_UNSIGNED_SHORT:
+        return snprintf(buf, buf_size, "%u", read_value<unsigned short>(address));
+    case TRICK_LONG_LONG:
+        return snprintf(buf, buf_size, "%lld", read_value<long long>(address));
+    case TRICK_UNSIGNED_LONG_LONG:
+        return snprintf(buf, buf_size, "%llu", read_value<unsigned long long>(address));
+    default:
+        return snprintf(buf, buf_size, "%d", read_value<int>(address));
+    }
 }
 
 // Read an enum value as a double in the width and signedness of its underlying type.
