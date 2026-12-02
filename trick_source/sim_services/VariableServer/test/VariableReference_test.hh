@@ -77,6 +77,10 @@ class EnumObject
         {
             a
         };
+        // No enumerators, so its ENUM_ATTR array only has the terminating entry
+        enum class EmptyUC : uint8_t
+        {
+        };
         enum class RetryDelay : int
         {
             immediate = 0,
@@ -100,6 +104,7 @@ class EnumObject
         RetryDelay retry_delay; /* s Enum with units */
         SC sc_delay;            /* s Signed 1-byte enum with units */
         UL ul_delay;            /* s 8-byte enum with units */
+        EmptyUC empty_uc;
 };
 
 /*

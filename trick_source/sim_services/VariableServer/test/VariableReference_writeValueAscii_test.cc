@@ -418,3 +418,15 @@ TEST_F(VariableReference_test, writeValueAscii_enum_units)
     // Without requested units the value is written as is
     EXPECT_EQ(writeEnumAscii("obj.retry_delay"), "2");
 }
+
+TEST_F(VariableReference_test, writeValueAscii_enum_empty_unsigned)
+{
+    // ARRANGE
+    EnumObject obj {};
+    obj.empty_uc = static_cast<EnumObject::EmptyUC>(200);
+    ASSERT_NE(memmgr->declare_extern_var(&obj, "EnumObject obj"), nullptr);
+
+    // ACT/ASSERT
+    // The unsigned flag comes from the terminating ENUM_ATTR entry, the only one an empty enum has
+    EXPECT_EQ(writeEnumAscii("obj.empty_uc"), "200");
+}
