@@ -14,10 +14,11 @@
 #include <sys/types.h>
 #include <tuple>
 
-// Attributes for enum elements of STL containers, one entry per element type name, units, index level, and io flags.
+// Attributes for enum elements of STL containers, one entry per key below.
 // References keep pointers to these entries, so an entry is never changed or freed once it is created.
-// Key: (element type name, units, index level, io flags). Any container field copied into an entry must be in the key.
-static std::map<std::tuple<std::string, std::string, int, int>, ATTRIBUTES> stl_enum_elem_attrs;
+// Key: (element type name, units, "--" units flag, index level, io flags).
+// Any container field copied into an entry must be in the key.
+static std::map<std::tuple<std::string, std::string, int, int, int>, ATTRIBUTES> stl_enum_elem_attrs;
 static pthread_mutex_t stl_enum_elem_attrs_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 /*
@@ -147,8 +148,10 @@ int Trick::MemoryManager::ref_dim( REF2* R, V_DATA* V) {
             // Elements keep the units of their container, "1" if it has none
             const char* elem_units = (R->attr->units != NULL) ? R->attr->units : "1";
             pthread_mutex_lock(&stl_enum_elem_attrs_mutex);
-            auto key = std::make_tuple(std::string(R->attr->stl_elem_type_name), std::string(elem_units), R->num_index,
-                                       (int)R->attr->io);
+            // Elements also keep the container's "--" units flag, which ICG stores in mods with units "1"
+            int elem_dashdash = R->attr->mods & TRICK_MODS_UNITSDASHDASH;
+            auto key = std::make_tuple(std::string(R->attr->stl_elem_type_name), std::string(elem_units), elem_dashdash,
+                                       R->num_index, (int)R->attr->io);
             auto elem_attr_pos = stl_enum_elem_attrs.find(key);
             if (elem_attr_pos == stl_enum_elem_attrs.end())
             {
@@ -166,6 +169,7 @@ int Trick::MemoryManager::ref_dim( REF2* R, V_DATA* V) {
                     }
                     enum_attr.num_index = R->num_index; // Match the incremented indexing level
                     enum_attr.units     = elem_units;
+                    enum_attr.mods      = elem_dashdash;
                     enum_attr.io        = R->attr->io; // Preserve io flags from container
                     elem_attr_pos       = stl_enum_elem_attrs.emplace(key, enum_attr).first;
                 }

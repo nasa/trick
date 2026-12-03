@@ -1,7 +1,10 @@
+/*
+PURPOSE: ( Class Foo for checkpoint data recording tests. )
+*/
 
 class Foo {
     public:
-    int a; 
+    int a;
     int b;
     int q;
 

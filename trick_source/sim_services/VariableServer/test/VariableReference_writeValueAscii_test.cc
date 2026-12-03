@@ -430,3 +430,26 @@ TEST_F(VariableReference_test, writeValueAscii_enum_empty_unsigned)
     // The unsigned flag comes from the terminating ENUM_ATTR entry, the only one an empty enum has
     EXPECT_EQ(writeEnumAscii("obj.empty_uc"), "200");
 }
+
+TEST_F(VariableReference_test, enum_stl_element_keeps_container_dashdash_units)
+{
+    // ARRANGE
+    EnumObject obj { };
+    obj.signed_codes.push_back(static_cast<EnumObject::SS>(1));
+    obj.dash_codes.push_back(static_cast<EnumObject::SS>(2));
+    ASSERT_NE(memmgr->declare_extern_var(&obj, "EnumObject obj"), nullptr);
+
+    // ACT
+    REF2* dash_ref = memmgr->ref_attributes("obj.dash_codes[0]");
+    REF2* code_ref = memmgr->ref_attributes("obj.signed_codes[0]");
+
+    // ASSERT
+    // ICG stores "--" units as "1" with the TRICK_MODS_UNITSDASHDASH flag, which the element keeps
+    ASSERT_NE(dash_ref, nullptr);
+    ASSERT_NE(code_ref, nullptr);
+    EXPECT_STREQ(dash_ref->attr->units, "1");
+    EXPECT_TRUE(dash_ref->attr->mods & TRICK_MODS_UNITSDASHDASH);
+    EXPECT_FALSE(code_ref->attr->mods & TRICK_MODS_UNITSDASHDASH);
+    free(dash_ref);
+    free(code_ref);
+}
