@@ -1,10 +1,14 @@
 package trick.rtjperf;
 
+import java.awt.Window;
+import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 import trick.common.utils.VariableServerConnection;
 
 /**
@@ -19,6 +23,8 @@ public class RTJPerfVarServerClient implements Runnable {
     private RealTimeJobPieChart gui;
     private boolean running = true;
     private int numThreads = 1;
+
+    private boolean lostConnectionNotice = false;
 
     // Single source of truth for cycle rate (seconds). Default: 0.02s (50 Hz)
     private double currentCycleRate = 0.02;
@@ -64,9 +70,20 @@ public class RTJPerfVarServerClient implements Runnable {
     @Override
     public void run() {
         try {
-            // 1. Ensure frame logging is turned on so prev_frame_time_seconds is populated
-            vsConnection.put("trick.frame_log_on()\n");
-            vsConnection.put("trick.var_debug(1)\n"); // Enable debug for troubleshooting
+            // 1. rtjperf needs prev_frame_time_seconds, which is only populated once frame
+            // logging is on. We used to turn it on ourselves here with "trick.frame_log_on()",
+            // but that command runs directly on this Variable Server client thread, and
+            // turning frame logging on for the first time mutates the sim's live job queues
+            // and data recording groups -- unsynchronized with the executive thread that is
+            // simultaneously running and recording those same jobs. That race can crash the
+            // sim. So we only check whether frame logging is already enabled, and require the
+            // user to have turned it on themselves (e.g. via "trick.frame_log_on()" in their
+            // input file, before the sim starts running) instead of enabling it here.
+            if (!isFrameLoggingEnabled()) {
+                showFrameLoggingRequiredDialog();
+                return;
+            }
+            vsConnection.put("trick.var_debug(0)\n"); // Enable debug for troubleshooting
 
             // 2. Retrieve the software frame and set it as the default cycle rate
             vsConnection.put("trick.var_send_once(\"trick_sys.sched.software_frame\")\n");
@@ -185,12 +202,92 @@ public class RTJPerfVarServerClient implements Runnable {
                     if (tokens.length >= 4) {
                         processFrameData(tokens);
                     }
-                } catch (Exception e) {
-                    System.err.println("Error reading data: " + e.getMessage());
+                } catch (Exception e)
+                {
+                    if (!lostConnectionNotice)
+                    {
+                        System.err.println("Error reading data: " + e.getMessage());
+                        lostConnectionNotice = true;
+                    }
+                        
+
                 }
             }
         } catch (IOException e) {
             System.err.println("Variable Server connection lost: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Checks whether frame logging is currently enabled in the connected sim.
+     *
+     * @return true if trick_frame_log.frame_log.frame_log_flag reads back non-zero.
+     */
+    private boolean isFrameLoggingEnabled() throws IOException {
+        vsConnection.put("trick.var_send_once(\"trick_frame_log.frame_log.frame_log_flag\")\n");
+        String response = vsConnection.get();
+        if (response != null) {
+            String[] tokens = response.split("\t");
+            if (tokens.length >= 2) {
+                try {
+                    return Integer.parseInt(tokens[1].trim()) != 0;
+                } catch (NumberFormatException e) {
+                    System.err.println("Failed to parse frame_log_flag response: " + response);
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Pops up a dialog telling the user frame logging isn't enabled in the sim, with a
+     * single "Exit" button that closes the GUI. Blocks (on the EDT) until dismissed.
+     */
+    private void showFrameLoggingRequiredDialog() {
+        Runnable showDialog = () -> {
+            Object[] options = {"Exit"};
+            JOptionPane.showOptionDialog(
+                    gui,
+                    "Frame logging must be enabled in the simulation for RTJPerf to work.\n"
+                            + "Enable it in the sim (for example, by calling trick.frame_log_on()\n"
+                            + "from the input file before the sim starts running) and reconnect.",
+                    "Frame Logging Not Enabled",
+                    JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.ERROR_MESSAGE,
+                    null,
+                    options,
+                    options[0]);
+            closeGui();
+        };
+
+        if (SwingUtilities.isEventDispatchThread()) {
+            showDialog.run();
+        } else {
+            try {
+                SwingUtilities.invokeAndWait(showDialog);
+            } catch (Exception e) {
+                // Couldn't even show the dialog -- at least stop reading/talking to the sim.
+                stop();
+            }
+        }
+    }
+
+    /**
+     * Closes this RTJPerf window rather than assuming it owns the whole JVM, so this client
+     * is safe to use both from the stand-alone RTJPerf tool (whose JFrame is configured with
+     * {@code EXIT_ON_CLOSE} in {@link RealTimeJobPieChart#main}) and when {@code gui} is
+     * embedded inside a larger application, which may instead dispose, hide, or just remove
+     * its enclosing window/tab on close. Dispatching a synthetic WINDOW_CLOSING event defers
+     * to whatever default close operation the enclosing window was actually configured with,
+     * the same as the user clicking its close button would.
+     */
+    private void closeGui() {
+        stop();
+        if (gui != null) {
+            Window window = SwingUtilities.getWindowAncestor(gui);
+            if (window != null) {
+                window.dispatchEvent(new WindowEvent(window, WindowEvent.WINDOW_CLOSING));
+            }
         }
     }
 
