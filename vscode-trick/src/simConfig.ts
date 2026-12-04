@@ -59,7 +59,7 @@ export class SimConfigProvider implements vscode.Disposable {
   constructor(output: vscode.OutputChannel) {
     this.output = output;
     this.watcher = vscode.workspace.createFileSystemWatcher(
-      '**/{S_overrides.mk,S_define,trickify.mk,S_post.mk}'
+      '**/{S_pre.mk,S_overrides.mk,S_define,trickify.mk,S_post.mk}'
     );
     const invalidate = (uri: vscode.Uri) => {
       const simRoot = path.dirname(uri.fsPath);
@@ -384,7 +384,6 @@ export class SimConfigProvider implements vscode.Disposable {
   }
 
   private resolveViaRegex(simRoot: string, trickHome: string | undefined): SimConfig {
-    const overridesPath = path.join(simRoot, 'S_overrides.mk');
     const raw: Record<string, string> = {
       TRICK_CFLAGS: '',
       TRICK_CXXFLAGS: '',
@@ -403,13 +402,21 @@ export class SimConfigProvider implements vscode.Disposable {
       raw.TRICK_SYSTEM_CFLAGS = raw.TRICK_SYSTEM_CXXFLAGS;
     }
 
-    if (fs.existsSync(overridesPath)) {
-      const values: Record<string, string> = {};
-      this.parseMakeFragment(overridesPath, simRoot, trickHome, values, new Set());
-      for (const key of ['TRICK_CFLAGS', 'TRICK_CXXFLAGS', 'TRICK_SFLAGS', 'TRICK_PYTHON_PATH']) {
-        if (values[key] !== undefined) {
-          raw[key] = values[key];
-        }
+    // Mirrors trick-vars.mk's include order (itself mirroring bin/trick-CP):
+    // S_pre.mk, S_overrides.mk, trickify.mk, S_post.mk - all four are sim-dir
+    // hooks a sim can use to add TRICK_C(XX)FLAGS/TRICK_SFLAGS/
+    // TRICK_PYTHON_PATH, not just S_overrides.mk. parseMakeFragment no-ops on
+    // whichever of these don't exist, and a single `values` accumulator
+    // across all four means a later file's `+=` appends onto an earlier
+    // file's value, same as make would see it.
+    const visited = new Set<string>();
+    const values: Record<string, string> = {};
+    for (const name of ['S_pre.mk', 'S_overrides.mk', 'trickify.mk', 'S_post.mk']) {
+      this.parseMakeFragment(path.join(simRoot, name), simRoot, trickHome, values, visited);
+    }
+    for (const key of ['TRICK_CFLAGS', 'TRICK_CXXFLAGS', 'TRICK_SFLAGS', 'TRICK_PYTHON_PATH']) {
+      if (values[key] !== undefined) {
+        raw[key] = values[key];
       }
     }
 
@@ -557,13 +564,23 @@ export class SimConfigProvider implements vscode.Disposable {
 }
 
 /**
- * Builds a narrow subset of the sys.path entries Trick's input processor adds
- * at runtime (see IPPython.cpp): TRICK_HOME's pymods, <simRoot>/Modified_data,
- * then each TRICK_PYTHON_PATH entry. The sim root itself is deliberately left
- * out - see the SimConfig.pythonPaths doc comment for why. Relative
- * TRICK_PYTHON_PATH entries are resolved against simRoot, and entries that
- * don't exist on disk (e.g. an unexpanded `$(DOUG_HOME)` when that env var
- * isn't set) are dropped rather than guessed at.
+ * Builds the sys.path entries Trick's input processor adds at runtime (see
+ * IPPython.cpp, in the order it adds them): VIRTUAL_ENV's site-packages (only
+ * if VIRTUAL_ENV is set), <simRoot>/trick.zip, TRICK_HOME's pymods, each
+ * TRICK_PYTHON_PATH entry, then <simRoot>/Modified_data. Also included, ahead
+ * of all of those, is PYTHONPATH - not one of IPPython.cpp's own explicit
+ * sys.path.append calls, but honored anyway because Py_Initialize() (called
+ * just before that code runs, with no Py_IgnoreEnvironmentFlag set) does the
+ * same thing a plain `python3` invocation does: prepend PYTHONPATH's entries
+ * to sys.path on interpreter startup.
+ *
+ * The sim root itself is deliberately left out - see the SimConfig.pythonPaths
+ * doc comment for why. Relative TRICK_PYTHON_PATH/PYTHONPATH entries are
+ * resolved against simRoot (matching os.getcwd() at the point IPPython.cpp's
+ * snippet runs, which is the sim root), and entries that don't exist on disk
+ * (e.g. an unexpanded `$(DOUG_HOME)`, a sim that hasn't been built yet and so
+ * has no trick.zip, PYTHONPATH/VIRTUAL_ENV not set in whatever process
+ * launched VS Code) are dropped rather than guessed at.
  */
 export function buildPythonPaths(
   simRoot: string,
@@ -571,9 +588,12 @@ export function buildPythonPaths(
   rawPythonPath: string
 ): string[] {
   const candidates = [
+    ...(process.env.PYTHONPATH ?? '').split(':').map((p) => p.trim()),
+    ...findVenvSitePackages(process.env.VIRTUAL_ENV),
+    path.join(simRoot, 'trick.zip'),
     ...(trickHome ? [path.join(trickHome, 'share', 'trick', 'pymods')] : []),
-    path.join(simRoot, 'Modified_data'),
     ...rawPythonPath.split(':').map((p) => p.trim()),
+    path.join(simRoot, 'Modified_data'),
   ];
   const dirs: string[] = [];
   const seen = new Set<string>();
@@ -586,11 +606,43 @@ export function buildPythonPaths(
       continue;
     }
     seen.add(resolved);
-    if (fs.existsSync(resolved) && fs.statSync(resolved).isDirectory()) {
+    if (!fs.existsSync(resolved)) {
+      continue;
+    }
+    // Like Python's own sys.path, an entry can be a directory or a zip file
+    // (trick.zip, built by trickify.mk's packaging step) - either is a valid
+    // place for Pylance to look for importable modules.
+    const stat = fs.statSync(resolved);
+    if (stat.isDirectory() || (stat.isFile() && resolved.toLowerCase().endsWith('.zip'))) {
       dirs.push(resolved);
     }
   }
   return dirs;
+}
+
+/**
+ * Best-effort site-packages lookup for a venv: IPPython.cpp builds this path
+ * using the embedded interpreter's own version
+ * (f"python{sys.version_info.major}.{sys.version_info.minor}"), which this
+ * extension has no way to know ahead of time - so instead of assuming a
+ * version, every pythonX(.Y) directory actually present under
+ * <venvDir>/lib is offered as a candidate; buildPythonPaths' own
+ * existsSync check drops whichever ones don't pan out.
+ */
+function findVenvSitePackages(venvDir: string | undefined): string[] {
+  if (!venvDir) {
+    return [];
+  }
+  const libDir = path.join(venvDir, 'lib');
+  let entries: string[];
+  try {
+    entries = fs.readdirSync(libDir);
+  } catch {
+    return [];
+  }
+  return entries
+    .filter((name) => /^python\d+(\.\d+)?$/.test(name))
+    .map((name) => path.join(libDir, name, 'site-packages'));
 }
 
 /**
@@ -628,7 +680,8 @@ export function isInNestedRepo(simRoot: string, workspaceRoot: string | undefine
  * fallback, which - unlike resolveViaMake, which gets TRICK_CXX/TRICK_CC for
  * real from Makefile.common (itself defaulting to ${CXX:-g++}/${CC:-gcc}
  * when not overridden) - never sets TRICK_CXX/TRICK_CC at all, since it only
- * scans S_overrides.mk text for the three flag variables.
+ * scans S_pre.mk/S_overrides.mk/trickify.mk/S_post.mk text for the three flag
+ * variables.
  *
  * Without *some* compilerPath, cpptools has nothing to query for the C++
  * standard library's own include paths, so every `<...>` system header -

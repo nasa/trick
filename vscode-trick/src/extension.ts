@@ -94,6 +94,32 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const simConfigs = new SimConfigProvider(output);
   context.subscriptions.push(simConfigs);
 
+  // Shown for as long as at least one repo-wide scan (warming every sim's
+  // config, or regenerating Python stubs) is in flight - both walk every
+  // S_define in the workspace and, for the make-based path, spawn a `make`
+  // subprocess per sim, which can take a noticeable while in a large
+  // multi-package repo. A plain counter (rather than a boolean) is needed
+  // because these overlap in practice - e.g. activation's initial warm-up is
+  // often still running when "Trick: Refresh Sim Configuration" or "Trick:
+  // Update Environment from Shell Command" kicks off another one.
+  const busyStatusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99);
+  busyStatusBar.text = '$(sync~spin) Trick: scanning sims…';
+  busyStatusBar.tooltip = 'Resolving sim roots, include paths, and Python stubs across the workspace.';
+  context.subscriptions.push(busyStatusBar);
+  let busyCount = 0;
+  const withBusy = <T>(work: () => Promise<T>): Promise<T> => {
+    if (busyCount === 0) {
+      busyStatusBar.show();
+    }
+    busyCount++;
+    return work().finally(() => {
+      busyCount--;
+      if (busyCount === 0) {
+        busyStatusBar.hide();
+      }
+    });
+  };
+
   const cppProvider = new TrickCppConfigurationProvider(simConfigs, output);
   context.subscriptions.push(cppProvider);
   await cppProvider.activate();
@@ -104,15 +130,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // navigation (e.g. header method declaration -> .cpp implementation)
   // without first requiring every file to be opened manually. Sims inside a
   // nested repo join the browse path lazily instead, via onDidResolve.
-  void simConfigs.warmPrimarySimRoots().then(() => nudgeIfTrickHomeUnresolved(simConfigs));
+  void withBusy(() => simConfigs.warmPrimarySimRoots()).then(() => nudgeIfTrickHomeUnresolved(simConfigs));
 
   const pythonStubs = new PythonStubManager(simConfigs, output, context.workspaceState);
   context.subscriptions.push(pythonStubs);
-  void pythonStubs.refreshAll();
+  void withBusy(() => pythonStubs.refreshAll());
 
   context.subscriptions.push(
     vscode.commands.registerCommand('trick.regeneratePythonStubs', () => {
-      void pythonStubs.refreshAll().then(() => {
+      void withBusy(() => pythonStubs.refreshAll()).then(() => {
         output.appendLine('Regenerated Python stubs for trick.* and sim object builtins.');
         output.show(true);
       });
@@ -272,7 +298,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       vscode.workspace.textDocuments.forEach(refreshDiagnostics);
       void updateStatusBar(vscode.window.activeTextEditor);
       commandsTreeProvider.refresh();
-      void simConfigs.warmPrimarySimRoots();
+      void withBusy(() => simConfigs.warmPrimarySimRoots());
       output.appendLine('Cleared all cached sim configurations.');
       output.show(true);
     })
@@ -366,7 +392,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       vscode.workspace.textDocuments.forEach(refreshDiagnostics);
       void updateStatusBar(vscode.window.activeTextEditor);
       commandsTreeProvider.refresh();
-      void simConfigs.warmPrimarySimRoots();
+      void withBusy(() => simConfigs.warmPrimarySimRoots());
 
       const homeNote = vscode.workspace.getConfiguration('trick').get<string>('home', '')
         ? ' (the trick.home setting still takes precedence over TRICK_HOME for resolving TRICK_HOME itself)'

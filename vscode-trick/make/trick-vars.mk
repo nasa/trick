@@ -5,7 +5,10 @@
 #   make -s -C <simRoot> -f <this file> print-TRICK_CFLAGS print-TRICK_CXXFLAGS ...
 #
 # with TRICK_HOME set in the environment. Mirrors the include order used by
-# bin/trick-CP (see its "-include S_overrides.mk" near the end of that file).
+# bin/trick-CP (see its "-include S_pre.mk" near the top, and
+# "-include S_overrides.mk" near the end of that file).
+
+-include S_pre.mk
 
 ifndef TRICK_HOME
 $(error TRICK_HOME is not set)
