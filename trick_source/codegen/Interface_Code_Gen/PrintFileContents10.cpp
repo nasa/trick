@@ -61,7 +61,9 @@ void PrintFileContents10::print_enum_attr(std::ostream & ostream , EnumValues * 
         ostream << "{\"" << name << pair.first << "\", " << pair.second << ", 0x" 
                 << std::hex << mods_value << std::dec << "},\n" ;
     }
-    ostream << "{\"\", 0, 0x0}\n};\n" ;
+
+    // The terminating entry carries the same flag so an enum with no enumerators still reports its signedness
+    ostream << "{\"\", 0, 0x" << std::hex << mods_value << std::dec << "}\n};\n";
     print_close_extern_c(ostream) ;
 }
 

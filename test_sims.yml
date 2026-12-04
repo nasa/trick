@@ -347,6 +347,11 @@ SIM_checkpoint_data_recording:
     RUN_test12/unit_test.py:
       returns: 0
       analyze: "./test/SIM_checkpoint_data_recording/RUN_test12/check_end_checkpoint.sh"
+    RUN_test13/unit_test.py:
+      returns: 0
+      compare:
+        - test/SIM_checkpoint_data_recording/RUN_test13/ref_log_enums.header vs. test/SIM_checkpoint_data_recording/RUN_test13/log_enums.header
+        - test/SIM_checkpoint_data_recording/RUN_test13/ref_log_enums.csv vs. test/SIM_checkpoint_data_recording/RUN_test13/log_enums.csv
 
 SIM_mtv:
   path: test/SIM_mtv

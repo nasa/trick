@@ -99,10 +99,19 @@ int Trick::DRHDF5::format_specific_init() {
 
         /* Case statements taken from "parameter_types.h."
          *  HDF5 Native types found in "H5Tpublic.h." */
-        switch (Trick::ReferenceUtils::effective_trick_type(rec_buffer[ii]->ref))
+        switch (Trick::ReferenceUtils::effective_data_type(rec_buffer[ii]->ref))
         {
         case TRICK_CHARACTER:
-            datatype = H5T_NATIVE_CHAR;
+            // An enum maps to TRICK_CHARACTER only when its 1-byte underlying type is signed, so it is stored
+            // as signed char. Other variables keep char, whose signedness depends on the platform.
+            if (Trick::ReferenceUtils::effective_trick_type(rec_buffer[ii]->ref) == TRICK_ENUMERATED)
+            {
+                datatype = H5T_NATIVE_SCHAR;
+            }
+            else
+            {
+                datatype = H5T_NATIVE_CHAR;
+            }
             break;
         case TRICK_UNSIGNED_CHARACTER:
             datatype = H5T_NATIVE_UCHAR;
@@ -214,7 +223,7 @@ int Trick::DRHDF5::format_specific_init() {
         buf = "log_" + group_name ;
         H5PTappend( file_names_id, 1, buf.c_str() );
         /* Param Type */
-        buf = type_string((int)Trick::ReferenceUtils::effective_trick_type(rec_buffer[ii]->ref),
+        buf = type_string((int)Trick::ReferenceUtils::effective_data_type(rec_buffer[ii]->ref),
                           (int)Trick::ReferenceUtils::effective_trick_size(rec_buffer[ii]->ref));
         H5PTappend( param_types_id, 1, buf.c_str() );
         /* Param Units */
