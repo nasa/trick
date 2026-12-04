@@ -26,6 +26,12 @@ public class RTJPerfVarServerClient implements Runnable {
     private boolean running = true;
     private int numThreads = 1;
 
+    // Which thread the current subscription is for. Only ever touched by the read-loop thread
+    // (see doSubscribeToThread/pendingRequests). Tagged onto every frame handed to the GUI so it
+    // can reject straggler frames that were already in flight from a thread it just switched
+    // away from, rather than trying to time a clear against when the old stream actually stops.
+    private int subscribedThreadId = 0;
+
     private boolean lostConnectionNotice = false;
 
     // Single source of truth for cycle rate (seconds). Default: 0.02s (50 Hz)
@@ -387,7 +393,7 @@ public class RTJPerfVarServerClient implements Runnable {
             frameData.add(new RealTimeJobPieChart.JobDuration(entry.getKey(), entry.getValue()));
         }
 
-        gui.updateFrameData(simTime, modeStr, frameData);
+        gui.updateFrameData(subscribedThreadId, simTime, modeStr, frameData);
     }
 
     /**
@@ -426,6 +432,7 @@ public class RTJPerfVarServerClient implements Runnable {
             vsConnection.put("trick.var_add(\"trick_sys.sched.mode\")\n");
 
             // Step 4: Build the list of active jobs for this thread
+            subscribedThreadId = threadId;
             activeThreadJobs.clear();
             for (JobMeta job : allJobs) {
                 if (job.thread == threadId) {

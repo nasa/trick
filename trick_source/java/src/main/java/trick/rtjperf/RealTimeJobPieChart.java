@@ -105,6 +105,13 @@ public class RealTimeJobPieChart extends JPanel {
     private RTJPerfVarServerClient vsClient;
     private boolean isInitializingCombo = false;
 
+    // The thread the user has asked to see. Set synchronously (on the EDT) the instant a tab is
+    // clicked, before the subscription switch is even requested, so updateFrameData() can reject
+    // by tag any frames still arriving from the thread being switched away from -- no matter how
+    // long the actual unsubscribe takes to reach the Variable Server. Read from the network
+    // thread in updateFrameData(), hence volatile.
+    private volatile int selectedThreadId = 0;
+
     private JPanel pieChartPanel;
     private DefaultListModel<String> unpinnedTotalListModel;
     private JList<String> unpinnedTotalList;
@@ -149,6 +156,7 @@ public class RealTimeJobPieChart extends JPanel {
         threadComboBox.addItemListener(e -> {
             if (e.getStateChange() == ItemEvent.SELECTED && !isInitializingCombo && vsClient != null) {
                 int threadId = threadComboBox.getSelectedIndex();
+                selectedThreadId = threadId;
                 clearRollingTotals();
                 new Thread(() -> vsClient.subscribeToThread(threadId)).start();
             }
@@ -716,6 +724,7 @@ public class RealTimeJobPieChart extends JPanel {
     public void reset() {
         SwingUtilities.invokeLater(() -> {
             vsClient = null;
+            selectedThreadId = 0;
             allJobNames.clear();
             pinnedJobs.clear();
             jobTotals.clear();
@@ -785,15 +794,22 @@ public class RealTimeJobPieChart extends JPanel {
         jobTotals.clear();
         unpinnedTotalListModel.clear();
         pinnedTotalListModel.clear();
+
+        // Also drop the last received frame snapshot, so a stray frame that's already in flight
+        // from the old thread (see updateFrameData's threadId check) can't briefly repopulate
+        // the pane via renderLatestFrame() before it's rejected.
+        pendingFrameData = null;
     }
 
     /**
-     * Called from the Variable Server network thread whenever a new cyclic
-     * data update arrives. Computes percentages and sort order, then stashes
-     * the result for the refresh timer to pick up.
+     * Called from the Variable Server network thread whenever a new cyclic data update arrives.
+     * Computes percentages and sort order, then stashes the result for the refresh timer to pick
+     * up -- unless threadId doesn't match what the user currently has selected, in which case
+     * it's a straggler from a thread we've since switched away from (the unsubscribe is
+     * asynchronous and can take a while to actually reach the Variable Server) and is dropped.
      */
-    public void updateFrameData(double simTime, String modeString, List<JobDuration> newFrameData) {
-        if (newFrameData.isEmpty()) {
+    public void updateFrameData(int threadId, double simTime, String modeString, List<JobDuration> newFrameData) {
+        if (threadId != selectedThreadId || newFrameData.isEmpty()) {
             return;
         }
 
