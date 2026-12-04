@@ -331,7 +331,7 @@ TEST_F(VariableReference_test, writeValueAscii_enum_arr)
 TEST_F(VariableReference_test, writeValueAscii_enum_stl_elements)
 {
     // ARRANGE
-    EnumObject obj {};
+    EnumObject obj { };
     obj.signed_codes.push_back(static_cast<EnumObject::SS>(-1));
     obj.unsigned_codes.push_back(static_cast<EnumObject::US>(40000));
     ASSERT_NE(memmgr->declare_extern_var(&obj, "EnumObject obj"), nullptr);
@@ -356,7 +356,7 @@ TEST_F(VariableReference_test, writeValueAscii_enum_stl_elements)
 TEST_F(VariableReference_test, writeValueAscii_enum_stl_element_of_unregistered_enum)
 {
     // ARRANGE
-    EnumObject obj {};
+    EnumObject obj { };
     obj.vector_only_codes.push_back(static_cast<EnumObject::VectorOnly>(-5));
     obj.vector_only_codes.push_back(static_cast<EnumObject::VectorOnly>(7));
     ASSERT_NE(memmgr->declare_extern_var(&obj, "EnumObject obj"), nullptr);
@@ -369,7 +369,7 @@ TEST_F(VariableReference_test, writeValueAscii_enum_stl_element_of_unregistered_
 TEST_F(VariableReference_test, enum_stl_element_keeps_container_units)
 {
     // ARRANGE
-    EnumObject obj {};
+    EnumObject obj { };
     obj.signed_codes.push_back(static_cast<EnumObject::SS>(1));
     obj.delays.push_back(static_cast<EnumObject::SS>(2));
     ASSERT_NE(memmgr->declare_extern_var(&obj, "EnumObject obj"), nullptr);
@@ -403,7 +403,7 @@ static std::string writeEnumAsciiInUnits(const char* name, const char* units)
 TEST_F(VariableReference_test, writeValueAscii_enum_units)
 {
     // ARRANGE
-    EnumObject obj {};
+    EnumObject obj { };
     obj.retry_delay = EnumObject::RetryDelay::normal;
     obj.sc_delay    = static_cast<EnumObject::SC>(-2);
     obj.ul_delay    = static_cast<EnumObject::UL>(5000000000ull);
@@ -422,7 +422,7 @@ TEST_F(VariableReference_test, writeValueAscii_enum_units)
 TEST_F(VariableReference_test, writeValueAscii_enum_empty_unsigned)
 {
     // ARRANGE
-    EnumObject obj {};
+    EnumObject obj { };
     obj.empty_uc = static_cast<EnumObject::EmptyUC>(200);
     ASSERT_NE(memmgr->declare_extern_var(&obj, "EnumObject obj"), nullptr);
 

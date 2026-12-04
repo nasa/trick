@@ -100,11 +100,11 @@ class EnumObject
         std::vector<SS> signed_codes;
         std::vector<US> unsigned_codes;
         std::vector<VectorOnly> vector_only_codes;
-        std::vector<SS> delays; /* s Same element type as signed_codes but with units */
+        std::vector<SS> delays;     /* s Same element type as signed_codes but with units */
         std::vector<SS> dash_codes; /* -- Same element type as signed_codes but with -- units */
-        RetryDelay retry_delay; /* s Enum with units */
-        SC sc_delay;            /* s Signed 1-byte enum with units */
-        UL ul_delay;            /* s 8-byte enum with units */
+        RetryDelay retry_delay;     /* s Enum with units */
+        SC sc_delay;                /* s Signed 1-byte enum with units */
+        UL ul_delay;                /* s 8-byte enum with units */
         EmptyUC empty_uc;
 };
 
