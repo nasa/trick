@@ -989,10 +989,10 @@ public class DreApplication extends TrickApplication {
         }
 
         String reducedText = name.replaceAll("\\[.*?\\]|\\.(?!$)", "");
-        matcher = Pattern.compile("\\W").matcher(reducedText);
+        matcher = Pattern.compile("[^a-zA-Z0-9_:]").matcher(reducedText);
         if (matcher.find()) {
             throw new InvalidVariableNameException("Variable names may only include alphanumeric\n"
-                    + "characters (a-z, A-Z, 0-9) and underscores (_).\n\n"
+                    + "characters (a-z, A-Z, 0-9), underscores (_), and colons (:).\n\n"
                     + getMessage(reducedText, matcher));
         }
 
