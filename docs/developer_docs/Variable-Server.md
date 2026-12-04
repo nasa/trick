@@ -6,9 +6,7 @@ The goals of this refactor were as follows:
     - At the start, the variable server was completely uncovered by CI. This can be seen in the earliest builds uploaded to Coveralls (https://coveralls.io/builds/53258598)
     - Identified a need for both unit and sim tests
     - Significant refactoring was needed to be able to do any unit tests
-2. Create a generic representation for a session that can be used in the webserver as well
-    - Currently, the webserver implementation is completely separate from the variable server, even through they do they same thing. There is a lot of repeated functionality between the two.
-    - The current implementation of the variable server made it impossible to reuse any of its code.
+2. Separate session behavior from the underlying client connection.
 3. Clarify and document code. 
 
 

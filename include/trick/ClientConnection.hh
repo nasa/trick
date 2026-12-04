@@ -1,6 +1,5 @@
 /************************************************************************
-PURPOSE: (Abstract base class for a connection to a client. Should
-be inherited by variable server and web server connections. )
+PURPOSE: (Abstract base class for a variable server client connection.)
 LIBRARY DEPENDENCIES:
     () )
 **************************************************************************/
