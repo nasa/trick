@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import trick.common.utils.VariableServerConnection;
@@ -46,8 +48,19 @@ public class RTJPerfVarServerClient implements Runnable {
     }
 
     private List<JobMeta> allJobs = new ArrayList<>();
-    // Synchronized guard to avoid race conditions during thread switching
+    // Only ever touched by the read-loop thread (run()) -- see pendingRequests below.
     private final List<JobMeta> activeThreadJobs = new ArrayList<>();
+
+    // subscribeToThread()/setCycleRate() are called from other threads (e.g. a GUI thread
+    // reacting to a tab click), but they both need to mutate activeThreadJobs and resubscribe
+    // the live Variable Server stream in lockstep with the read loop's blocking get() calls.
+    // Serializing that with a shared lock across a thread doing a tight read loop and one doing
+    // an occasional request starves the occasional thread under the JVM's unfair synchronized
+    // locks -- it can wait far longer than the one-cycle delay that's actually unavoidable here.
+    // So instead, requests are just queued, and only the read-loop thread ever dequeues and runs
+    // them, between get() calls. That keeps the connection and activeThreadJobs single-threaded
+    // in practice without needing a lock, and bounds the delay to at most one data cycle.
+    private final Queue<Runnable> pendingRequests = new ConcurrentLinkedQueue<>();
 
     public RTJPerfVarServerClient(VariableServerConnection vsConnection, RealTimeJobPieChart gui) {
         this.vsConnection = vsConnection;
@@ -83,7 +96,7 @@ public class RTJPerfVarServerClient implements Runnable {
                 showFrameLoggingRequiredDialog();
                 return;
             }
-            vsConnection.put("trick.var_debug(0)\n"); // Enable debug for troubleshooting
+            vsConnection.put("trick.var_debug(1)\n"); // Enable debug for troubleshooting
 
             // 2. Retrieve the software frame and set it as the default cycle rate
             vsConnection.put("trick.var_send_once(\"trick_sys.sched.software_frame\")\n");
@@ -185,11 +198,27 @@ public class RTJPerfVarServerClient implements Runnable {
 
             // Initialize GUI thread selection and subscribe to Thread 0
             gui.initializeThreads(numThreads, this);
-            subscribeToThread(0);
+            // We're still the only thread touching the connection at this point, so just
+            // run the subscription directly rather than round-tripping through the queue.
+            doSubscribeToThread(0);
 
             // 7. Data Reading Loop (Binary format)
             while (running) {
                 try {
+                    // Run any subscribeToThread()/setCycleRate() requests queued up by other
+                    // threads (e.g. the GUI thread reacting to a tab click) here, on the
+                    // read-loop thread, before deciding how many values to expect next. Both
+                    // of those resize activeThreadJobs and change what the Variable Server is
+                    // actually streaming, so they must never run concurrently with (or in
+                    // between) computing the expected count and consuming it below -- otherwise
+                    // the expected count goes stale mid-read, every token after it shifts, and
+                    // parsing throws (e.g. the integer mode field reading back as a job duration
+                    // like "0.0").
+                    Runnable pending;
+                    while ((pending = pendingRequests.poll()) != null) {
+                        pending.run();
+                    }
+
                     // Get data from Variable Server in binary format
                     // The get() method handles binary parsing and returns tab-delimited values
                     String line = vsConnection.get(3 + activeThreadJobs.size());
@@ -315,11 +344,10 @@ public class RTJPerfVarServerClient implements Runnable {
         List<RealTimeJobPieChart.JobDuration> frameData = new ArrayList<>();
         Map<String, Double> aggregatedDurations = new HashMap<>();
 
-        // Snapshot active jobs to prevent data race during thread switches
-        List<JobMeta> currentJobsSnapshot;
-        synchronized (this) {
-            currentJobsSnapshot = new ArrayList<>(activeThreadJobs);
-        }
+        // processFrameData() is always called from the read-loop thread, right after it reads
+        // `tokens` off the wire, and activeThreadJobs is now only ever touched by that same
+        // thread (see pendingRequests) -- so this is just a plain copy, not a race guard.
+        List<JobMeta> currentJobsSnapshot = new ArrayList<>(activeThreadJobs);
 
         // Parse job durations
         for (int i = 0; i < currentJobsSnapshot.size(); i++) {
@@ -348,12 +376,25 @@ public class RTJPerfVarServerClient implements Runnable {
     }
 
     /**
-     * Dynamically updates Variable Server subscription to monitor jobs on a specific thread.
-     * Batches var_add commands to avoid exceeding the 8192-byte message limit.
+     * Requests a switch of the Variable Server subscription to monitor jobs on a specific
+     * thread. Safe to call from any thread (e.g. a GUI thread reacting to a tab click) --
+     * the actual subscription change is queued and performed by the read-loop thread between
+     * get() calls, so it never races with it. Returns immediately; the switch may lag by up
+     * to one data cycle while the read loop finishes whatever it's currently doing.
      *
      * @param threadId The ID of the execution thread to monitor.
      */
-    public synchronized void subscribeToThread(int threadId) {
+    public void subscribeToThread(int threadId) {
+        pendingRequests.add(() -> doSubscribeToThread(threadId));
+    }
+
+    /**
+     * Performs the actual subscription switch. Must only ever be called from the read-loop
+     * thread (either directly during initial setup, before the read loop starts, or via
+     * pendingRequests once it's running) -- see the comment on {@link #pendingRequests}.
+     * Batches var_add commands to avoid exceeding the 8192-byte message limit.
+     */
+    private void doSubscribeToThread(int threadId) {
         try {
             // Step 1: Pause and clear the old subscription
             vsConnection.put("trick.var_pause()\n");
@@ -409,11 +450,21 @@ public class RTJPerfVarServerClient implements Runnable {
     }
 
     /**
-     * Updates the data cycle rate for both the Variable Server stream and local tracking state.
+     * Requests an update of the data cycle rate for both the Variable Server stream and local
+     * tracking state. Safe to call from any thread; like {@link #subscribeToThread}, the actual
+     * change is queued and applied by the read-loop thread between get() calls.
      *
      * @param cycleSeconds The new cycle period in seconds (e.g., 0.02 = 50 Hz).
      */
-    public synchronized void setCycleRate(double cycleSeconds) {
+    public void setCycleRate(double cycleSeconds) {
+        pendingRequests.add(() -> doSetCycleRate(cycleSeconds));
+    }
+
+    /**
+     * Performs the actual cycle rate change. Must only ever be called from the read-loop
+     * thread -- see the comment on {@link #pendingRequests}.
+     */
+    private void doSetCycleRate(double cycleSeconds) {
         this.currentCycleRate = cycleSeconds;
         try {
             StringBuilder cmd = new StringBuilder();
