@@ -1,10 +1,16 @@
 package trick.rtjperf;
 
+import java.awt.Window;
+import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 import trick.common.utils.VariableServerConnection;
 
 /**
@@ -19,6 +25,14 @@ public class RTJPerfVarServerClient implements Runnable {
     private RealTimeJobPieChart gui;
     private boolean running = true;
     private int numThreads = 1;
+
+    // Which thread the current subscription is for. Only ever touched by the read-loop thread
+    // (see doSubscribeToThread/pendingRequests). Tagged onto every frame handed to the GUI so it
+    // can reject straggler frames that were already in flight from a thread it just switched
+    // away from, rather than trying to time a clear against when the old stream actually stops.
+    private int subscribedThreadId = 0;
+
+    private boolean lostConnectionNotice = false;
 
     // Single source of truth for cycle rate (seconds). Default: 0.02s (50 Hz)
     private double currentCycleRate = 0.02;
@@ -40,12 +54,38 @@ public class RTJPerfVarServerClient implements Runnable {
     }
 
     private List<JobMeta> allJobs = new ArrayList<>();
-    // Synchronized guard to avoid race conditions during thread switching
+    // Only ever touched by the read-loop thread (run()) -- see pendingRequests below.
     private final List<JobMeta> activeThreadJobs = new ArrayList<>();
 
+    // subscribeToThread()/setCycleRate() are called from other threads (e.g. a GUI thread
+    // reacting to a tab click), but they both need to mutate activeThreadJobs and resubscribe
+    // the live Variable Server stream in lockstep with the read loop's blocking get() calls.
+    // Serializing that with a shared lock across a thread doing a tight read loop and one doing
+    // an occasional request starves the occasional thread under the JVM's unfair synchronized
+    // locks -- it can wait far longer than the one-cycle delay that's actually unavoidable here.
+    // So instead, requests are just queued, and only the read-loop thread ever dequeues and runs
+    // them, between get() calls. That keeps the connection and activeThreadJobs single-threaded
+    // in practice without needing a lock, and bounds the delay to at most one data cycle.
+    private final Queue<Runnable> pendingRequests = new ConcurrentLinkedQueue<>();
+
+    // Variable Server debug verbosity (trick.var_debug()). 0 (off) by default; settable via
+    // the --debug=<0-3> command-line option (see RealTimeJobPieChart.main).
+    public static final int MIN_DEBUG_LEVEL = 0;
+    public static final int MAX_DEBUG_LEVEL = 3;
+    private final int debugLevel;
+
     public RTJPerfVarServerClient(VariableServerConnection vsConnection, RealTimeJobPieChart gui) {
+        this(vsConnection, gui, 0);
+    }
+
+    public RTJPerfVarServerClient(VariableServerConnection vsConnection, RealTimeJobPieChart gui, int debugLevel) {
         this.vsConnection = vsConnection;
         this.gui = gui;
+        if (debugLevel < MIN_DEBUG_LEVEL || debugLevel > MAX_DEBUG_LEVEL) {
+            throw new IllegalArgumentException(
+                    "debugLevel must be between " + MIN_DEBUG_LEVEL + " and " + MAX_DEBUG_LEVEL + ", got: " + debugLevel);
+        }
+        this.debugLevel = debugLevel;
     }
 
     /**
@@ -64,9 +104,20 @@ public class RTJPerfVarServerClient implements Runnable {
     @Override
     public void run() {
         try {
-            // 1. Ensure frame logging is turned on so prev_frame_time_seconds is populated
-            vsConnection.put("trick.frame_log_on()\n");
-            vsConnection.put("trick.var_debug(1)\n"); // Enable debug for troubleshooting
+            // 1. rtjperf needs prev_frame_time_seconds, which is only populated once frame
+            // logging is on. We used to turn it on ourselves here with "trick.frame_log_on()",
+            // but that command runs directly on this Variable Server client thread, and
+            // turning frame logging on for the first time mutates the sim's live job queues
+            // and data recording groups -- unsynchronized with the executive thread that is
+            // simultaneously running and recording those same jobs. That race can crash the
+            // sim. So we only check whether frame logging is already enabled, and require the
+            // user to have turned it on themselves (e.g. via "trick.frame_log_on()" in their
+            // input file, before the sim starts running) instead of enabling it here.
+            if (!isFrameLoggingEnabled()) {
+                showFrameLoggingRequiredDialog();
+                return;
+            }
+            vsConnection.put("trick.var_debug(" + debugLevel + ")\n");
 
             // 2. Retrieve the software frame and set it as the default cycle rate
             vsConnection.put("trick.var_send_once(\"trick_sys.sched.software_frame\")\n");
@@ -168,11 +219,27 @@ public class RTJPerfVarServerClient implements Runnable {
 
             // Initialize GUI thread selection and subscribe to Thread 0
             gui.initializeThreads(numThreads, this);
-            subscribeToThread(0);
+            // We're still the only thread touching the connection at this point, so just
+            // run the subscription directly rather than round-tripping through the queue.
+            doSubscribeToThread(0);
 
             // 7. Data Reading Loop (Binary format)
             while (running) {
                 try {
+                    // Run any subscribeToThread()/setCycleRate() requests queued up by other
+                    // threads (e.g. the GUI thread reacting to a tab click) here, on the
+                    // read-loop thread, before deciding how many values to expect next. Both
+                    // of those resize activeThreadJobs and change what the Variable Server is
+                    // actually streaming, so they must never run concurrently with (or in
+                    // between) computing the expected count and consuming it below -- otherwise
+                    // the expected count goes stale mid-read, every token after it shifts, and
+                    // parsing throws (e.g. the integer mode field reading back as a job duration
+                    // like "0.0").
+                    Runnable pending;
+                    while ((pending = pendingRequests.poll()) != null) {
+                        pending.run();
+                    }
+
                     // Get data from Variable Server in binary format
                     // The get() method handles binary parsing and returns tab-delimited values
                     String line = vsConnection.get(3 + activeThreadJobs.size());
@@ -185,12 +252,92 @@ public class RTJPerfVarServerClient implements Runnable {
                     if (tokens.length >= 4) {
                         processFrameData(tokens);
                     }
-                } catch (Exception e) {
-                    System.err.println("Error reading data: " + e.getMessage());
+                } catch (Exception e)
+                {
+                    if (!lostConnectionNotice)
+                    {
+                        System.err.println("Error reading data: " + e.getMessage());
+                        lostConnectionNotice = true;
+                    }
+                        
+
                 }
             }
         } catch (IOException e) {
             System.err.println("Variable Server connection lost: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Checks whether frame logging is currently enabled in the connected sim.
+     *
+     * @return true if trick_frame_log.frame_log.frame_log_flag reads back non-zero.
+     */
+    private boolean isFrameLoggingEnabled() throws IOException {
+        vsConnection.put("trick.var_send_once(\"trick_frame_log.frame_log.frame_log_flag\")\n");
+        String response = vsConnection.get();
+        if (response != null) {
+            String[] tokens = response.split("\t");
+            if (tokens.length >= 2) {
+                try {
+                    return Integer.parseInt(tokens[1].trim()) != 0;
+                } catch (NumberFormatException e) {
+                    System.err.println("Failed to parse frame_log_flag response: " + response);
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Pops up a dialog telling the user frame logging isn't enabled in the sim, with a
+     * single "Exit" button that closes the GUI. Blocks (on the EDT) until dismissed.
+     */
+    private void showFrameLoggingRequiredDialog() {
+        Runnable showDialog = () -> {
+            Object[] options = {"Exit"};
+            JOptionPane.showOptionDialog(
+                    gui,
+                    "Frame logging must be enabled in the simulation for RTJPerf to work.\n"
+                            + "Enable it in the sim (for example, by calling trick.frame_log_on()\n"
+                            + "from the input file before the sim starts running) and reconnect.",
+                    "Frame Logging Not Enabled",
+                    JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.ERROR_MESSAGE,
+                    null,
+                    options,
+                    options[0]);
+            closeGui();
+        };
+
+        if (SwingUtilities.isEventDispatchThread()) {
+            showDialog.run();
+        } else {
+            try {
+                SwingUtilities.invokeAndWait(showDialog);
+            } catch (Exception e) {
+                // Couldn't even show the dialog -- at least stop reading/talking to the sim.
+                stop();
+            }
+        }
+    }
+
+    /**
+     * Closes this RTJPerf window rather than assuming it owns the whole JVM, so this client
+     * is safe to use both from the stand-alone RTJPerf tool (whose JFrame is configured with
+     * {@code EXIT_ON_CLOSE} in {@link RealTimeJobPieChart#main}) and when {@code gui} is
+     * embedded inside a larger application, which may instead dispose, hide, or just remove
+     * its enclosing window/tab on close. Dispatching a synthetic WINDOW_CLOSING event defers
+     * to whatever default close operation the enclosing window was actually configured with,
+     * the same as the user clicking its close button would.
+     */
+    private void closeGui() {
+        stop();
+        if (gui != null) {
+            Window window = SwingUtilities.getWindowAncestor(gui);
+            if (window != null) {
+                window.dispatchEvent(new WindowEvent(window, WindowEvent.WINDOW_CLOSING));
+            }
         }
     }
 
@@ -218,11 +365,10 @@ public class RTJPerfVarServerClient implements Runnable {
         List<RealTimeJobPieChart.JobDuration> frameData = new ArrayList<>();
         Map<String, Double> aggregatedDurations = new HashMap<>();
 
-        // Snapshot active jobs to prevent data race during thread switches
-        List<JobMeta> currentJobsSnapshot;
-        synchronized (this) {
-            currentJobsSnapshot = new ArrayList<>(activeThreadJobs);
-        }
+        // processFrameData() is always called from the read-loop thread, right after it reads
+        // `tokens` off the wire, and activeThreadJobs is now only ever touched by that same
+        // thread (see pendingRequests) -- so this is just a plain copy, not a race guard.
+        List<JobMeta> currentJobsSnapshot = new ArrayList<>(activeThreadJobs);
 
         // Parse job durations
         for (int i = 0; i < currentJobsSnapshot.size(); i++) {
@@ -247,16 +393,29 @@ public class RTJPerfVarServerClient implements Runnable {
             frameData.add(new RealTimeJobPieChart.JobDuration(entry.getKey(), entry.getValue()));
         }
 
-        gui.updateFrameData(simTime, modeStr, frameData);
+        gui.updateFrameData(subscribedThreadId, simTime, modeStr, frameData);
     }
 
     /**
-     * Dynamically updates Variable Server subscription to monitor jobs on a specific thread.
-     * Batches var_add commands to avoid exceeding the 8192-byte message limit.
+     * Requests a switch of the Variable Server subscription to monitor jobs on a specific
+     * thread. Safe to call from any thread (e.g. a GUI thread reacting to a tab click) --
+     * the actual subscription change is queued and performed by the read-loop thread between
+     * get() calls, so it never races with it. Returns immediately; the switch may lag by up
+     * to one data cycle while the read loop finishes whatever it's currently doing.
      *
      * @param threadId The ID of the execution thread to monitor.
      */
-    public synchronized void subscribeToThread(int threadId) {
+    public void subscribeToThread(int threadId) {
+        pendingRequests.add(() -> doSubscribeToThread(threadId));
+    }
+
+    /**
+     * Performs the actual subscription switch. Must only ever be called from the read-loop
+     * thread (either directly during initial setup, before the read loop starts, or via
+     * pendingRequests once it's running) -- see the comment on {@link #pendingRequests}.
+     * Batches var_add commands to avoid exceeding the 8192-byte message limit.
+     */
+    private void doSubscribeToThread(int threadId) {
         try {
             // Step 1: Pause and clear the old subscription
             vsConnection.put("trick.var_pause()\n");
@@ -273,6 +432,7 @@ public class RTJPerfVarServerClient implements Runnable {
             vsConnection.put("trick.var_add(\"trick_sys.sched.mode\")\n");
 
             // Step 4: Build the list of active jobs for this thread
+            subscribedThreadId = threadId;
             activeThreadJobs.clear();
             for (JobMeta job : allJobs) {
                 if (job.thread == threadId) {
@@ -312,11 +472,21 @@ public class RTJPerfVarServerClient implements Runnable {
     }
 
     /**
-     * Updates the data cycle rate for both the Variable Server stream and local tracking state.
+     * Requests an update of the data cycle rate for both the Variable Server stream and local
+     * tracking state. Safe to call from any thread; like {@link #subscribeToThread}, the actual
+     * change is queued and applied by the read-loop thread between get() calls.
      *
      * @param cycleSeconds The new cycle period in seconds (e.g., 0.02 = 50 Hz).
      */
-    public synchronized void setCycleRate(double cycleSeconds) {
+    public void setCycleRate(double cycleSeconds) {
+        pendingRequests.add(() -> doSetCycleRate(cycleSeconds));
+    }
+
+    /**
+     * Performs the actual cycle rate change. Must only ever be called from the read-loop
+     * thread -- see the comment on {@link #pendingRequests}.
+     */
+    private void doSetCycleRate(double cycleSeconds) {
         this.currentCycleRate = cycleSeconds;
         try {
             StringBuilder cmd = new StringBuilder();
