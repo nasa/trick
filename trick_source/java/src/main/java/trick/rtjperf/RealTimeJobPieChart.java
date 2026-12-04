@@ -1073,7 +1073,35 @@ public class RealTimeJobPieChart extends JPanel {
         return null;
     }
 
+    /**
+     * Parses the {@code --debug=<0-3>} command-line option, defaulting to 0 (off) if it's
+     * absent, malformed, or out of range (a warning is printed to stderr in those cases).
+     */
+    private static int parseDebugLevelArg(String[] args) {
+        final String prefix = "--debug=";
+        for (String arg : args) {
+            if (arg.startsWith(prefix)) {
+                String value = arg.substring(prefix.length());
+                try {
+                    int level = Integer.parseInt(value);
+                    if (level < RTJPerfVarServerClient.MIN_DEBUG_LEVEL || level > RTJPerfVarServerClient.MAX_DEBUG_LEVEL) {
+                        System.err.println("--debug must be between " + RTJPerfVarServerClient.MIN_DEBUG_LEVEL + " and "
+                                + RTJPerfVarServerClient.MAX_DEBUG_LEVEL + ", got: " + value + ". Defaulting to 0.");
+                        return 0;
+                    }
+                    return level;
+                } catch (NumberFormatException e) {
+                    System.err.println("--debug must be an integer between " + RTJPerfVarServerClient.MIN_DEBUG_LEVEL
+                            + " and " + RTJPerfVarServerClient.MAX_DEBUG_LEVEL + ", got: " + value + ". Defaulting to 0.");
+                    return 0;
+                }
+            }
+        }
+        return 0;
+    }
+
     public static void main(String[] args) {
+        final int debugLevel = parseDebugLevelArg(args);
         RealTimeJobPieChart pieChart = new RealTimeJobPieChart();
         pieChart.setPreferredSize(new Dimension(1200, 600));
 
@@ -1103,7 +1131,8 @@ public class RealTimeJobPieChart extends JPanel {
                 new Thread(() -> {
                             try {
                                 VariableServerConnection vsConnection = new VariableServerConnection(host, port);
-                                RTJPerfVarServerClient client = new RTJPerfVarServerClient(vsConnection, pieChart);
+                                RTJPerfVarServerClient client =
+                                        new RTJPerfVarServerClient(vsConnection, pieChart, debugLevel);
                                 activeClient[0] = client;
                                 pieChart.reset();
                                 new Thread(client).start();

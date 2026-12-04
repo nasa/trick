@@ -62,9 +62,24 @@ public class RTJPerfVarServerClient implements Runnable {
     // in practice without needing a lock, and bounds the delay to at most one data cycle.
     private final Queue<Runnable> pendingRequests = new ConcurrentLinkedQueue<>();
 
+    // Variable Server debug verbosity (trick.var_debug()). 0 (off) by default; settable via
+    // the --debug=<0-3> command-line option (see RealTimeJobPieChart.main).
+    public static final int MIN_DEBUG_LEVEL = 0;
+    public static final int MAX_DEBUG_LEVEL = 3;
+    private final int debugLevel;
+
     public RTJPerfVarServerClient(VariableServerConnection vsConnection, RealTimeJobPieChart gui) {
+        this(vsConnection, gui, 0);
+    }
+
+    public RTJPerfVarServerClient(VariableServerConnection vsConnection, RealTimeJobPieChart gui, int debugLevel) {
         this.vsConnection = vsConnection;
         this.gui = gui;
+        if (debugLevel < MIN_DEBUG_LEVEL || debugLevel > MAX_DEBUG_LEVEL) {
+            throw new IllegalArgumentException(
+                    "debugLevel must be between " + MIN_DEBUG_LEVEL + " and " + MAX_DEBUG_LEVEL + ", got: " + debugLevel);
+        }
+        this.debugLevel = debugLevel;
     }
 
     /**
@@ -96,7 +111,7 @@ public class RTJPerfVarServerClient implements Runnable {
                 showFrameLoggingRequiredDialog();
                 return;
             }
-            vsConnection.put("trick.var_debug(1)\n"); // Enable debug for troubleshooting
+            vsConnection.put("trick.var_debug(" + debugLevel + ")\n");
 
             // 2. Retrieve the software frame and set it as the default cycle rate
             vsConnection.put("trick.var_send_once(\"trick_sys.sched.software_frame\")\n");
