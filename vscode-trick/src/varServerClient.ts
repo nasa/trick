@@ -231,7 +231,7 @@ export class VarServerClient extends EventEmitter {
     this.socket?.destroy();
   }
 
-  private handleData(data: Buffer): void {
+  private handleData(data: Buffer | string): void {
     for (const line of this.lineBuffer.push(data.toString('utf8'))) {
       const parsed = parseVarServerLine(line);
       if (!parsed) {
