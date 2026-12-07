@@ -144,11 +144,26 @@ export class SimConfigProvider implements vscode.Disposable {
     if (simRoot) {
       return this.getConfig(simRoot);
     }
-    for (const config of this.getAllCached()) {
+    const reaching = this.getAllCached().filter((config) => {
       const searchDirs = [...config.sIncludes, ...config.cIncludes, ...config.cxxIncludes];
-      if (searchDirs.some((dir) => isAncestorDir(dir, fsPath))) {
-        return config;
-      }
+      return searchDirs.some((dir) => isAncestorDir(dir, fsPath));
+    });
+    if (reaching.length === 1) {
+      return reaching[0];
+    }
+    if (reaching.length > 1) {
+      // More than one cached sim reaches this shared file - don't just take
+      // the first (cache-order-dependent, so effectively arbitrary). A sim
+      // whose own config failed to resolve cleanly (e.g. `make` failed and
+      // the regex fallback couldn't expand an intermediate variable used in
+      // its flags) can still have a broad enough TRICK_SFLAGS/-I to *reach*
+      // this file while missing the specific include dir needed to resolve
+      // something inside it - and if that sim happens to be cached first, it
+      // would silently shadow another, correctly-resolved sim that reaches
+      // the same file. Union every reaching sim's search paths instead, so
+      // one incomplete sim can't hide an include dir a sibling sim did
+      // resolve correctly.
+      return mergeReachingConfigs(reaching);
     }
     const trickHome = this.resolveTrickHome(path.dirname(fsPath));
     if (trickHome) {
@@ -705,4 +720,31 @@ function findDefaultCompiler(envVar: 'CXX' | 'CC', candidates: string[]): string
 function isAncestorDir(dir: string, fsPath: string): boolean {
   const relative = path.relative(dir, fsPath);
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+}
+
+function dedupe(values: string[]): string[] {
+  return [...new Set(values)];
+}
+
+/**
+ * Combines multiple sims' configs for a shared file none of them own -
+ * union every array field (include dirs, defines, python paths) so a sim
+ * with an incomplete resolution can't hide a dir/define a sibling sim
+ * reaching the same file did resolve correctly. Scalar fields (compiler,
+ * C++ standard, `source`) aren't meaningfully mergeable, so they're taken
+ * from the first config - same arbitrary-but-harmless choice as before this
+ * function existed, just no longer also applied to the include paths.
+ */
+function mergeReachingConfigs(configs: SimConfig[]): SimConfig {
+  const [first, ...rest] = configs;
+  return {
+    ...first,
+    cIncludes: dedupe(configs.flatMap((c) => c.cIncludes)),
+    cxxIncludes: dedupe(configs.flatMap((c) => c.cxxIncludes)),
+    sIncludes: dedupe(configs.flatMap((c) => c.sIncludes)),
+    cDefines: dedupe(configs.flatMap((c) => c.cDefines)),
+    cxxDefines: dedupe(configs.flatMap((c) => c.cxxDefines)),
+    pythonPaths: dedupe(configs.flatMap((c) => c.pythonPaths)),
+    raw: Object.assign({}, ...rest.map((c) => c.raw), first.raw),
+  };
 }

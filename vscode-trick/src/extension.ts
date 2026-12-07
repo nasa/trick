@@ -145,9 +145,41 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     })
   );
 
+  // DocumentLinkProvider has no onDidChangeX event an extension can fire to
+  // say "re-ask me" (unlike DiagnosticCollection.set, which pushes new
+  // squiggles immediately - see refreshDiagnostics below). So a .sm/S_define
+  // file already open when TRICK_HOME was unresolved gets its #include links
+  // computed once against an undefined SimConfig and never re-queried once
+  // SimConfigProvider resolves real sIncludes/cxxIncludes for it (e.g. after
+  // "Update Environment from Shell Command"). Disposing and re-registering
+  // the provider on invalidation is the usual workaround: changing the
+  // provider set for a language is itself a signal VS Code reacts to by
+  // re-requesting links for visible documents, which a no-op edit to the
+  // user's buffer would also achieve but at the cost of a spurious dirty flag.
   const linkProvider = new TrickIncludeLinkProvider(simConfigs);
+  let linkProviderRegistration: vscode.Disposable | undefined;
+  const refreshLinkProvider = () => {
+    linkProviderRegistration?.dispose();
+    linkProviderRegistration = vscode.languages.registerDocumentLinkProvider(
+      { language: 'trick-sdefine' },
+      linkProvider
+    );
+  };
+  refreshLinkProvider();
   context.subscriptions.push(
-    vscode.languages.registerDocumentLinkProvider({ language: 'trick-sdefine' }, linkProvider)
+    { dispose: () => linkProviderRegistration?.dispose() },
+    simConfigs.onDidInvalidate(refreshLinkProvider),
+    // onDidResolve matters just as much here as onDidInvalidate: a shared
+    // .sm file reached by more than one sim (getConfigForFile's merge case)
+    // can have its links first computed while only some of the reaching
+    // sims are cached yet - e.g. mid-activation, warmPrimarySimRoots
+    // resolves every primary sim concurrently, so one can easily finish
+    // (firing onDidResolve, not onDidInvalidate - that only fires for a
+    // root that was already cached and got cleared) after the file's links
+    // were already rendered against an incomplete merge. Without this, the
+    // extension never asks again once a later-resolving sim's config would
+    // have changed the answer.
+    simConfigs.onDidResolve(refreshLinkProvider)
   );
 
   const pythonLinkProvider = new TrickPythonLinkProvider(simConfigs);
@@ -236,6 +268,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.workspace.onDidChangeTextDocument((e) => refreshDiagnostics(e.document)),
     vscode.workspace.onDidCloseTextDocument((doc) => diagnostics.clear(doc)),
     simConfigs.onDidInvalidate(() => {
+      for (const doc of vscode.workspace.textDocuments) {
+        refreshDiagnostics(doc);
+      }
+    }),
+    // Same reasoning as the link provider's onDidResolve subscription above:
+    // a shared file's diagnostics can be computed while only some of the
+    // sims that reach it are cached (mid-activation race in
+    // warmPrimarySimRoots), and a later sim resolving for the first time
+    // fires onDidResolve, not onDidInvalidate.
+    simConfigs.onDidResolve(() => {
       for (const doc of vscode.workspace.textDocuments) {
         refreshDiagnostics(doc);
       }

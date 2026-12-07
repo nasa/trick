@@ -453,6 +453,50 @@ describe('SimConfigProvider.getConfigForFile', () => {
     }
   });
 
+  it('unions search paths when more than one cached sim reaches a shared file, instead of picking one arbitrarily', async () => {
+    const provider = makeProvider();
+    const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vscode-trick-shared-sm-multi-'));
+    try {
+      const sharedModules = path.join(workDir, 'pkg', 'S_modules');
+      fs.mkdirSync(path.join(sharedModules, 'sub'), { recursive: true });
+      const sharedFile = path.join(sharedModules, 'sub', 'shared.sm');
+      fs.writeFileSync(sharedFile, '');
+
+      // One sim's own resolution is incomplete (its -I only reaches the
+      // shared tree, not the dir a ##include inside it actually needs) -
+      // this mirrors a sim whose `make` failed and whose regex fallback
+      // couldn't expand an intermediate variable used in its real flags.
+      const brokenRoot = path.join(workDir, 'SIM_broken');
+      const brokenModels = path.join(workDir, 'broken_models');
+      fs.mkdirSync(brokenRoot, { recursive: true });
+      fs.mkdirSync(brokenModels, { recursive: true });
+      fs.writeFileSync(path.join(brokenRoot, 'S_define'), '');
+      fs.writeFileSync(path.join(brokenRoot, 'S_overrides.mk'), `TRICK_SFLAGS += -I${workDir}\n`);
+
+      // Another sim correctly resolves the include dir the shared file needs.
+      const goodRoot = path.join(workDir, 'SIM_good');
+      const goodModels = path.join(workDir, 'good_models');
+      fs.mkdirSync(goodRoot, { recursive: true });
+      fs.mkdirSync(goodModels, { recursive: true });
+      fs.writeFileSync(path.join(goodRoot, 'S_define'), '');
+      fs.writeFileSync(
+        path.join(goodRoot, 'S_overrides.mk'),
+        `TRICK_SFLAGS += -I${sharedModules}\nTRICK_CXXFLAGS += -I${goodModels}\n`
+      );
+
+      await provider.getConfig(brokenRoot);
+      await provider.getConfig(goodRoot);
+
+      const config = await provider.getConfigForFile(sharedFile);
+      assert.ok(config, 'expected a merged config reused from the sims that reach this file');
+      // The broken sim's reach shouldn't shadow the good sim's include dir.
+      assert.ok(config!.cxxIncludes.includes(goodModels));
+      assert.ok(config!.sIncludes.includes(sharedModules));
+    } finally {
+      fs.rmSync(workDir, { recursive: true, force: true });
+    }
+  });
+
   it('falls through to the TRICK_HOME fallback for a file no cached sim reaches', async () => {
     const provider = makeProvider();
     const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vscode-trick-unreached-'));
