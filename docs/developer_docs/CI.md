@@ -88,11 +88,6 @@ There are a few workflow files in the workflow directory that are mysterious to 
 
 - [docker.yml](https://github.com/nasa/trick/tree/master/.github/workflows/docker.yml)
     - This appears to try to pull a Trick image from Docker's image libary, but started failing recently. Did we have images uploaded at some point???
-- Civetweb Tests
-    - [python_tests_32.yml](https://github.com/nasa/trick/tree/master/.github/workflows/python_tests_32.yml)
-    - [python_tests_linux.yml](https://github.com/nasa/trick/tree/master/.github/workflows/python_tests_linux.yml)
-    - [python_tests_macos.yml](https://github.com/nasa/trick/tree/master/.github/workflows/python_tests_macos.yml)
-    - These workflows run civetweb tests located in [`share/trick/pymods/trick/tests/civet_server`](https://github.com/nasa/trick/tree/master/share/trick/pymods/trick/tests/civet_server). These workflows are disabled.
 
 
 ## Misc Debugging Tips

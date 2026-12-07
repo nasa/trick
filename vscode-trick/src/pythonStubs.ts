@@ -138,6 +138,24 @@ function extractCuratedNames(curatedText: string): Set<string> {
   return names;
 }
 
+// The other static (not per-sim-generated) files libexec/trick/pm/swig_make.pm
+// copies from ${TRICK_HOME}/share/trick/swig/ into every sim's own trick.zip
+// (alongside sim_services.py and shortcuts.py, which are merged into the
+// trick/__init__.pyi stub above instead - see generateTrickStub). Unlike
+// those two, these are plain hand-written or lightly-templated modules with
+// no per-sim variation, so they're copied verbatim as real .py files rather
+// than parsed into a .pyi: Pylance can then show their actual signatures,
+// docstrings, and bodies, and `from trick.unit_test import *` (or
+// `trick.exception`/`trick.swig_int`/etc.) resolves as a real submodule of
+// the generated `trick` package instead of reporting an unresolved import.
+export const STATIC_TRICK_SUBMODULES = [
+  'unit_test.py',
+  'exception.py',
+  'swig_int.py',
+  'swig_double.py',
+  'swig_ref.py',
+];
+
 /**
  * Builds a `trick` module .pyi stub: curated signatures for the common calls
  * (always win on name conflicts), plus every function/class/constant scraped
@@ -485,6 +503,18 @@ export class PythonStubManager implements vscode.Disposable {
 
     const trickStub = generateTrickStub(simServicesText, shortcutsText, curatedText);
     this.writeIfChanged(path.join(folderPath, STUB_SUBDIR, 'trick', '__init__.pyi'), trickStub);
+
+    if (trickHome) {
+      for (const name of STATIC_TRICK_SUBMODULES) {
+        const sourcePath = path.join(trickHome, 'share/trick/swig', name);
+        if (fs.existsSync(sourcePath)) {
+          this.writeIfChanged(
+            path.join(folderPath, STUB_SUBDIR, 'trick', name),
+            fs.readFileSync(sourcePath, 'utf8')
+          );
+        }
+      }
+    }
 
     const objectNames = new Set<string>();
     const typeRefsByName = new Map<string, { moduleName: string; className: string }[]>();

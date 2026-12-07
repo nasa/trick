@@ -23,7 +23,6 @@ cmake_dependent_option(TRICK_ENABLE_X11_APPS
 
 option(TRICK_ENABLE_HDF5 "Support HDF5 data recording" OFF)
 option(TRICK_ENABLE_GSL "Use GSL random number generators in Trick's math utilities and Monte Carlo" OFF)
-option(TRICK_ENABLE_CIVETWEB "Build the CivetWeb web server library (libtrickCivet)" OFF)
 option(TRICK_ENABLE_DOCS "Build the Doxygen reference documentation" OFF)
 
 # Tests are for people working on Trick. They are off by default so that
@@ -46,6 +45,5 @@ add_feature_info("Data products" TRICK_ENABLE_DATA_PRODUCTS "")
 add_feature_info("trick-gxplot" TRICK_ENABLE_X11_APPS "")
 add_feature_info("HDF5 data recording" TRICK_ENABLE_HDF5 "")
 add_feature_info("GSL random numbers" TRICK_ENABLE_GSL "")
-add_feature_info("Web server (libtrickCivet)" TRICK_ENABLE_CIVETWEB "")
 add_feature_info("Reference documentation" TRICK_ENABLE_DOCS "")
 add_feature_info("Tests" TRICK_BUILD_TESTS "")

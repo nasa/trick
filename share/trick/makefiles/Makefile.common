@@ -176,14 +176,6 @@ ifneq ($(GSL_HOME),)
     TRICK_SYSTEM_CXXFLAGS += -D_HAVE_GSL
 endif
 
-ifeq (${USE_CIVETWEB},1)
-    TRICK_LIBS += -ltrickCivet
-    TRICK_EXEC_LINK_LIBS += -L${CIVETWEB_HOME}/lib -lcivetweb -lz
-    TRICK_SYSTEM_CXXFLAGS += -I$(CIVETWEB_HOME)/include
-    TRICK_SYSTEM_CXXFLAGS += -DUSE_CIVETWEB
-    TRICK_SYSTEM_ICG_EXCLUDE += ${CIVETWEB_HOME}
-endif
-
 # We pipe the output of compiler through tee.  If the user wanted gcc color, make sure they get it.
 ifdef GCC_COLORS
     TRICK_SYSTEM_CXXFLAGS += -fdiagnostics-color=always

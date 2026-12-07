@@ -238,6 +238,25 @@ describe('SimConfigProvider regex fallback', () => {
     }
   });
 
+  it('scans S_pre.mk, trickify.mk, and S_post.mk too, in the same order the real build includes them', async () => {
+    const provider = makeProvider();
+    const simRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vscode-trick-prepost-'));
+    try {
+      fs.mkdirSync(path.join(simRoot, 'pre_models'));
+      fs.mkdirSync(path.join(simRoot, 'trickify_models'));
+      fs.mkdirSync(path.join(simRoot, 'post_models'));
+      fs.writeFileSync(path.join(simRoot, 'S_pre.mk'), 'TRICK_CXXFLAGS += -I./pre_models\n');
+      fs.writeFileSync(path.join(simRoot, 'trickify.mk'), 'TRICK_CXXFLAGS += -I./trickify_models\n');
+      fs.writeFileSync(path.join(simRoot, 'S_post.mk'), 'TRICK_CXXFLAGS += -I./post_models\n');
+      const config = await (provider as any).resolveViaRegex(simRoot, TRICK_HOME);
+      assert.ok(config.cxxIncludes.includes(path.join(simRoot, 'pre_models')));
+      assert.ok(config.cxxIncludes.includes(path.join(simRoot, 'trickify_models')));
+      assert.ok(config.cxxIncludes.includes(path.join(simRoot, 'post_models')));
+    } finally {
+      fs.rmSync(simRoot, { recursive: true, force: true });
+    }
+  });
+
   it('skips a missing/unresolvable include rather than failing the whole parse', async () => {
     const provider = makeProvider();
     const simRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vscode-trick-badinclude-'));
@@ -517,16 +536,35 @@ describe('isInNestedRepo', () => {
 describe('buildPythonPaths', () => {
   let simRoot: string;
   let trickHome: string;
+  let savedPythonPath: string | undefined;
+  let savedVirtualEnv: string | undefined;
 
   beforeEach(() => {
     simRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vscode-trick-sim-'));
     trickHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vscode-trick-home-'));
     fs.mkdirSync(path.join(trickHome, 'share', 'trick', 'pymods'), { recursive: true });
+    // Isolated from whatever shell actually ran the test runner - otherwise a
+    // real PYTHONPATH/VIRTUAL_ENV in that shell would leak into assertions
+    // below that expect an exact, closed list of entries.
+    savedPythonPath = process.env.PYTHONPATH;
+    savedVirtualEnv = process.env.VIRTUAL_ENV;
+    delete process.env.PYTHONPATH;
+    delete process.env.VIRTUAL_ENV;
   });
 
   afterEach(() => {
     fs.rmSync(simRoot, { recursive: true, force: true });
     fs.rmSync(trickHome, { recursive: true, force: true });
+    if (savedPythonPath === undefined) {
+      delete process.env.PYTHONPATH;
+    } else {
+      process.env.PYTHONPATH = savedPythonPath;
+    }
+    if (savedVirtualEnv === undefined) {
+      delete process.env.VIRTUAL_ENV;
+    } else {
+      process.env.VIRTUAL_ENV = savedVirtualEnv;
+    }
   });
 
   it('always includes TRICK_HOME pymods, but not the sim root itself', () => {
@@ -572,5 +610,41 @@ describe('buildPythonPaths', () => {
   it('works with no TRICK_HOME', () => {
     const dirs = buildPythonPaths(simRoot, undefined, '');
     assert.deepStrictEqual(dirs, []);
+  });
+
+  it('includes PYTHONPATH entries, resolving relative ones against simRoot', () => {
+    const abs = fs.mkdtempSync(path.join(os.tmpdir(), 'vscode-trick-pp-'));
+    fs.mkdirSync(path.join(simRoot, 'rel'));
+    try {
+      process.env.PYTHONPATH = `${abs}:rel`;
+      const dirs = buildPythonPaths(simRoot, trickHome, '');
+      assert.ok(dirs.includes(abs));
+      assert.ok(dirs.includes(path.join(simRoot, 'rel')));
+    } finally {
+      fs.rmSync(abs, { recursive: true, force: true });
+    }
+  });
+
+  it('includes <simRoot>/trick.zip only if it exists, even though it is a file, not a directory', () => {
+    assert.ok(!buildPythonPaths(simRoot, trickHome, '').includes(path.join(simRoot, 'trick.zip')));
+    fs.writeFileSync(path.join(simRoot, 'trick.zip'), '');
+    assert.ok(buildPythonPaths(simRoot, trickHome, '').includes(path.join(simRoot, 'trick.zip')));
+  });
+
+  it('includes a VIRTUAL_ENV site-packages dir, whichever pythonX.Y directory is actually present', () => {
+    const venv = fs.mkdtempSync(path.join(os.tmpdir(), 'vscode-trick-venv-'));
+    const sitePackages = path.join(venv, 'lib', 'python3.11', 'site-packages');
+    fs.mkdirSync(sitePackages, { recursive: true });
+    try {
+      process.env.VIRTUAL_ENV = venv;
+      assert.ok(buildPythonPaths(simRoot, trickHome, '').includes(sitePackages));
+    } finally {
+      fs.rmSync(venv, { recursive: true, force: true });
+    }
+  });
+
+  it('is unaffected by VIRTUAL_ENV when it is not set', () => {
+    const dirs = buildPythonPaths(simRoot, trickHome, '');
+    assert.ok(!dirs.some((d: string) => d.includes('site-packages')));
   });
 });

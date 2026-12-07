@@ -38,12 +38,7 @@ bin/trick-trk2ascii
 bin/trick-trk2csv
 bin/trick-trkConvert
 
-# Civet / web server
-trick_source/web/CivetServer/obj/
-civetweb_clone/
-include/civet/
-civet_server_error.log
-server.pem
+# Offline dependencies
 trick-offline
 
 # Sim / test output
