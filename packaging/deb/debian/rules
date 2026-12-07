@@ -1,0 +1,54 @@
+#!/usr/bin/make -f
+
+# Pulls DEB_VERSION_UPSTREAM from debian/changelog, so the install path below
+# always matches the version being built -- nothing here needs editing by hand
+# per release. CI generates the changelog entry for the release (via `dch`)
+# before invoking dpkg-buildpackage; see .github/workflows/publish_packages.yml.
+include /usr/share/dpkg/pkg-info.mk
+
+INSTALL_PREFIX := /opt/trick-$(DEB_VERSION_UPSTREAM)
+
+# Disable debug package creation (equivalent to RPM's disable debug_package)
+export DEB_BUILD_OPTIONS=nostrip
+
+%:
+		dh $@
+
+override_dh_auto_configure:
+		# Use Trick's configure script
+		./configure --prefix=/opt
+
+override_dh_auto_build:
+		# Use Trick's build process with parallel jobs
+		$(MAKE) DESTDIR=$(CURDIR) -j$(shell nproc)
+
+override_dh_auto_install:
+		# Create installation directories
+		mkdir -p $(CURDIR)/debian/trick$(INSTALL_PREFIX)
+		mkdir -p $(CURDIR)/debian/trick$(INSTALL_PREFIX)/trick_source/
+
+		# Copy files (equivalent to RPM %install section)
+		cp -r $(CURDIR)/trick_source/er7_utils $(CURDIR)/debian/trick$(INSTALL_PREFIX)/trick_source/
+		cp -r $(CURDIR)/bin $(CURDIR)/debian/trick$(INSTALL_PREFIX)/
+		cp -r $(CURDIR)/lib $(CURDIR)/debian/trick$(INSTALL_PREFIX)/
+		cp -r $(CURDIR)/libexec $(CURDIR)/debian/trick$(INSTALL_PREFIX)/
+		cp -r $(CURDIR)/include $(CURDIR)/debian/trick$(INSTALL_PREFIX)/
+		cp -r $(CURDIR)/share $(CURDIR)/debian/trick$(INSTALL_PREFIX)/
+		cp -r $(CURDIR)/LICENSE $(CURDIR)/debian/trick$(INSTALL_PREFIX)/
+		cp -r $(CURDIR)/README.md $(CURDIR)/debian/trick$(INSTALL_PREFIX)/
+
+		# Clean up build artifacts (equivalent to rm -rf in RPM)
+		find $(CURDIR)/debian/trick$(INSTALL_PREFIX)/trick_source -name 'object_Linux*' -type d -exec rm -rf {} + || true
+		find $(CURDIR)/debian/trick$(INSTALL_PREFIX)/trick_source -name 'io_src' -type d -exec rm -rf {} + || true
+
+override_dh_auto_clean:
+
+		# Skip make distclean since it requires configure to be run first
+		# Just remove common build artifacts manually
+		rm -f config.log config.status
+		find . -name "*.o" -delete || true
+		find . -name "*.so" -delete || true
+		find . -name "object_*" -type d -exec rm -rf {} + || true
+
+override_dh_auto_test:
+		true

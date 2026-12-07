@@ -1,0 +1,6 @@
+trick (25.0.0-1) noble; urgency=medium
+
+  * Initial Debian package release
+  * NASA Trick Simulation Environment version 25.0.0
+
+ -- Sean Harmeyer <sean.g.harmeyer@nasa.gov>  Wed, 17 Dec 2025 10:00:00 +0000
