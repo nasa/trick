@@ -1,0 +1,17 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: trick
+Source: https://github.com/nasa/trick
+Upstream-Contact: https://github.com/nasa/trick
+
+Files: *
+Copyright: NASA
+License: NASA-Open-Source
+ NASA Open Source Agreement version 1.3
+ .
+ This software and its documentation are provided "as is," and NASA
+ makes no express or implied warranties, including but not limited to,
+ warranties of merchantability and fitness for a particular purpose.
+ NASA does not warrant that the operation of the software will be
+ error-free or that any errors will be corrected.
+ .
+ For the full license text, see: https://github.com/nasa/trick/blob/master/LICENSE
