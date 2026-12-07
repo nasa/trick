@@ -419,6 +419,20 @@ TEST_F(VariableReference_test, writeValueAscii_enum_units)
     EXPECT_EQ(writeEnumAscii("obj.retry_delay"), "2");
 }
 
+TEST_F(VariableReference_test, writeValueAscii_enum_units_above_llong_max)
+{
+    // ARRANGE
+    EnumObject obj {};
+    obj.ul_delay = static_cast<EnumObject::UL>(10000000000000000ull);
+    ASSERT_NE(memmgr->declare_extern_var(&obj, "EnumObject obj"), nullptr);
+
+    // ACT/ASSERT
+    // 1e16 s converts to 1e19 ms, which is above LLONG_MAX (2^63 - 1) but below ULLONG_MAX (2^64 - 1).
+    // The enum's underlying type is uint64_t, so the converted value is cast by its signedness to
+    // unsigned long long, the same way as other unsigned 8-byte integers, and 1e19 is written as is
+    EXPECT_EQ(writeEnumAsciiInUnits("obj.ul_delay", "ms"), "10000000000000000000 {ms}");
+}
+
 TEST_F(VariableReference_test, writeValueAscii_enum_empty_unsigned)
 {
     // ARRANGE

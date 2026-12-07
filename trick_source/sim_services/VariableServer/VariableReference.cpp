@@ -518,8 +518,17 @@ int Trick::VariableReference::writeValueAscii( std::ostream& out ) const {
             if (_conversion_factor != cv_get_trivial())
             {
                 // Apply requested units the same way as for other integer types
-                out << (long long)cv_convert_double(_conversion_factor,
-                                                    Trick::ReferenceUtils::enum_value_as_double(_var_info, buf_ptr));
+                double converted = cv_convert_double(_conversion_factor,
+                                                     Trick::ReferenceUtils::enum_value_as_double(_var_info, buf_ptr));
+                // Cast by the enum's signedness, the same way as other 8-byte integer types
+                if (Trick::ReferenceUtils::effective_data_type(_var_info) == TRICK_UNSIGNED_LONG_LONG)
+                {
+                    out << (unsigned long long)converted;
+                }
+                else
+                {
+                    out << (long long)converted;
+                }
             }
             else
             {
