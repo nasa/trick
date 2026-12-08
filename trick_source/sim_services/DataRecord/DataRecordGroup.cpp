@@ -133,7 +133,11 @@ int Trick::DataRecordGroup::call_function( Trick::JobData * curr_job ) {
 
     switch (curr_job->id) {
     case INIT_JOB_ID:
-        ret = init();
+        // skip if already initialized, e.g. via frame_log_on() in the input file
+        if (!inited)
+        {
+            ret = init();
+        }
         break;
     case WRITE_DATA_JOB_ID:
         ret = write_data(false);
