@@ -7,6 +7,7 @@
 #define RTISTAGER_HH
 
 #include <map>
+#include <pthread.h>
 #include <vector>
 
 #include "trick/RtiEvent.hh"
