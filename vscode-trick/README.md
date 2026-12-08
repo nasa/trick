@@ -197,21 +197,33 @@ the Command Palette for any of them.
 - **Trick: Update Environment from Shell Command…** — runs a shell command you give it
   (an alias, a shell function, or `source some_env.sh`) in an interactive instance of
   your shell, captures the resulting environment, and merges it into the extension's
-  own `process.env` — for when `TRICK_HOME`/`TRICK_*FLAGS` were only ever set up in a
-  terminal *after* VS Code launched (common when VS Code is opened from a desktop/file
-  launcher rather than a shell that already has the environment sourced), since that
-  doesn't otherwise reach the extension host at all. The input box is pre-filled with
-  the last command you ran, so repeating it after a window reload is one Enter press.
-  Runs the shell with `-i` so aliases/functions from `.bashrc`/`.zshrc` are available;
-  stdin is closed immediately and there's a 20-second timeout, so a command that waits
-  on input (a stray `read`, a password prompt from something it shells out to) fails
-  fast instead of hanging.
+  own `process.env` — for when `TRICK_HOME`/`TRICK_*FLAGS` (or a dependency's own
+  `*_HOME`, e.g. `JEOD_HOME`) were only ever set up in a terminal *after* VS Code
+  launched (common when VS Code is opened from a desktop/file launcher rather than a
+  shell that already has the environment sourced), since that doesn't otherwise reach
+  the extension host at all. This also feeds **Trick: Build Current Sim** and **Trick:
+  Run Current Sim**'s own environment, not just include-path resolution — a build/run
+  task's environment is built explicitly from the extension host's `process.env`
+  rather than relying on VS Code's task system to inherit it on its own, since that's
+  a separate process that doesn't see this merge either. The input box is pre-filled
+  with the last command you ran, so repeating it after a window reload is one Enter
+  press. Runs the shell with `-i` so aliases/functions from `.bashrc`/`.zshrc` are
+  available; stdin is closed immediately and there's a 20-second timeout, so a command
+  that waits on input (a stray `read`, a password prompt from something it shells out
+  to) fails fast instead of hanging.
 - **Trick: Refresh Sim Configuration** — clears cached per-sim include paths and
   re-resolves them (use after editing `S_pre.mk`/`S_overrides.mk`/`S_post.mk` if it
   isn't picked up automatically).
 - **Trick: Show Resolved Include Paths** — opens a JSON view of the include paths,
-  defines, and standard resolved for the sim containing the active file, and whether
-  they came from `make` or the regex fallback.
+  defines, and standard resolved for the sim containing the active file, whether they
+  came from `make` or the regex fallback, and (`shellEnvUpdates`) every environment
+  variable **Trick: Update Environment from Shell Command…** has added or changed this
+  session — so a `*_HOME`/`*_FLAGS` variable a sim's build depends on can be checked
+  for both "did it get captured at all" and "what value did it actually resolve to,"
+  right next to the config it affects. Values are only shown for `TRICK_*`, `PATH`,
+  and anything ending in `_HOME` (the standard "where a package lives on disk"
+  convention); anything else is reported by name only, since an arbitrary sourced
+  script could set a credential or token under any other name.
 - **Trick: Regenerate Python Stubs** — re-scrapes `trick.*` and sim object names and
   rewrites the generated stub files (use after building Trick for the first time, or
   after adding a new sim object, if it isn't picked up automatically).
@@ -315,16 +327,23 @@ A `.sm` file that lives outside every sim's own directory - reachable only throu
 `S_modules/`, added via `-I${TRICKHLA_HOME}/S_modules`) - has no owning sim of its
 own. Its own `#include`/`##include` lines (which may themselves be written relative
 to that search root rather than to the file's own directory) are resolved by
-borrowing the include paths of whichever already-resolved sim's search path reaches
-it, since any sim that pulls in the shared tree shares the same search root.
+borrowing the include paths of every already-resolved sim whose search path reaches
+it, unioned together - not just the first one found. This matters when more than one
+sim reaches the same shared file: a sim whose own flags resolution is incomplete
+(`make` failed and the regex fallback left an intermediate variable unexpanded - see
+[Resolving a sim's include paths](#resolving-a-sims-include-paths) above) can still
+have a broad enough search path to *reach* the shared file while missing the specific
+include dir something inside it needs. Unioning means that sim can no longer shadow a
+sibling sim that reaches the same file and resolved it correctly.
 
 This only works once at least one such sim has already been resolved - true as soon
 as the workspace has finished its initial warm-up for any sim not inside a nested git
 repo (see Warming below), or once you've opened a file inside one. Opening a shared
 file *before* that - e.g. as the very first file in a brand-new window, before
-warm-up finishes - falls through to the generic `TRICK_HOME`-only fallback instead,
-and its includes won't resolve until a sim that reaches it has been opened or
-finishes warming.
+warm-up finishes - falls through to the generic `TRICK_HOME`-only fallback instead.
+Its `#include`/`##include` links and diagnostics do recover automatically once a sim
+that reaches it resolves (including ones that resolve later than others, e.g. mid
+warm-up) - no need to close and reopen the file.
 
 ### Warming on activation
 
