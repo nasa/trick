@@ -91,6 +91,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const output = vscode.window.createOutputChannel('Trick');
   context.subscriptions.push(output);
 
+  // Names (and, where safe, values) of every env var "Trick: Update
+  // Environment from Shell Command" has added or changed this session -
+  // surfaced in "Trick: Show Resolved Include Paths" so a $(SOME_VAR) that
+  // silently failed to expand in a sim's flags (SimConfigProvider's regex
+  // fallback leaves it as a literal, unexpandable token - see
+  // resolveViaRegex/expandMakeVars in simConfig.ts) is visible right next to
+  // the resolved config it affected, instead of only ever showing up as a
+  // missing -I path with no explanation. Accumulates across repeated
+  // invocations (e.g. one command for Trick core, another for JEOD) rather
+  // than only remembering the most recent one. Same redaction rule as the
+  // output-channel logging below: only TRICK_*/PATH values are worth
+  // showing, since anything else sourced from an arbitrary shell command
+  // could be a credential.
+  const shellEnvUpdates = new Map<string, string>();
+
   const simConfigs = new SimConfigProvider(output);
   context.subscriptions.push(simConfigs);
 
@@ -361,7 +376,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const config = await simConfigs.getConfig(simRoot);
       const doc = await vscode.workspace.openTextDocument({
         language: 'json',
-        content: JSON.stringify(config, null, 2),
+        content: JSON.stringify(
+          { ...config, shellEnvUpdates: Object.fromEntries(shellEnvUpdates) },
+          null,
+          2
+        ),
       });
       await vscode.window.showTextDocument(doc, { preview: true });
     })
@@ -424,6 +443,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }
 
       Object.assign(process.env, diff);
+      for (const name of changedNames) {
+        shellEnvUpdates.set(name, safeToLogValue(name) ? diff[name] : '(value hidden - not TRICK_*/PATH)');
+      }
       output.appendLine(
         `[update-environment] ${userCommand}\nUpdated: ${changedNames
           .map((name) => (safeToLogValue(name) ? `${name}=${diff[name]}` : name))
