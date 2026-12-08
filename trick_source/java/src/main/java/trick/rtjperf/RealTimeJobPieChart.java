@@ -1100,7 +1100,8 @@ public class RealTimeJobPieChart extends JPanel {
                 String value = arg.substring(prefix.length());
                 try {
                     int level = Integer.parseInt(value);
-                    if (level < RTJPerfVarServerClient.MIN_DEBUG_LEVEL || level > RTJPerfVarServerClient.MAX_DEBUG_LEVEL) {
+                    if (level < RTJPerfVarServerClient.MIN_DEBUG_LEVEL
+                            || level > RTJPerfVarServerClient.MAX_DEBUG_LEVEL) {
                         System.err.println("--debug must be between " + RTJPerfVarServerClient.MIN_DEBUG_LEVEL + " and "
                                 + RTJPerfVarServerClient.MAX_DEBUG_LEVEL + ", got: " + value + ". Defaulting to 0.");
                         return 0;
@@ -1108,7 +1109,8 @@ public class RealTimeJobPieChart extends JPanel {
                     return level;
                 } catch (NumberFormatException e) {
                     System.err.println("--debug must be an integer between " + RTJPerfVarServerClient.MIN_DEBUG_LEVEL
-                            + " and " + RTJPerfVarServerClient.MAX_DEBUG_LEVEL + ", got: " + value + ". Defaulting to 0.");
+                            + " and " + RTJPerfVarServerClient.MAX_DEBUG_LEVEL + ", got: " + value
+                            + ". Defaulting to 0.");
                     return 0;
                 }
             }

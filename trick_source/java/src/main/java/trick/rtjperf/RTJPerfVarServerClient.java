@@ -82,8 +82,8 @@ public class RTJPerfVarServerClient implements Runnable {
         this.vsConnection = vsConnection;
         this.gui = gui;
         if (debugLevel < MIN_DEBUG_LEVEL || debugLevel > MAX_DEBUG_LEVEL) {
-            throw new IllegalArgumentException(
-                    "debugLevel must be between " + MIN_DEBUG_LEVEL + " and " + MAX_DEBUG_LEVEL + ", got: " + debugLevel);
+            throw new IllegalArgumentException("debugLevel must be between " + MIN_DEBUG_LEVEL + " and "
+                    + MAX_DEBUG_LEVEL + ", got: " + debugLevel);
         }
         this.debugLevel = debugLevel;
     }
@@ -252,15 +252,11 @@ public class RTJPerfVarServerClient implements Runnable {
                     if (tokens.length >= 4) {
                         processFrameData(tokens);
                     }
-                } catch (Exception e)
-                {
-                    if (!lostConnectionNotice)
-                    {
+                } catch (Exception e) {
+                    if (!lostConnectionNotice) {
                         System.err.println("Error reading data: " + e.getMessage());
                         lostConnectionNotice = true;
                     }
-                        
-
                 }
             }
         } catch (IOException e) {
