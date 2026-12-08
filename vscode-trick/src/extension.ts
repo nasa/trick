@@ -388,10 +388,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const LAST_ENV_COMMAND_KEY = 'trick.env.lastCommand';
   // Values are only worth logging for vars whose contents are inherently
-  // non-secret (TRICK_* flags/paths, PATH itself) - everything else from an
-  // arbitrary sourced script could be a credential, token, etc, so only its
-  // name is ever written to the output channel or shown in a message.
-  const safeToLogValue = (name: string) => name.startsWith('TRICK_') || name === 'PATH';
+  // non-secret - everything else from an arbitrary sourced script could be a
+  // credential, token, etc, so only its name is ever written to the output
+  // channel or shown in a message. TRICK_*/PATH are always paths/flags;
+  // *_HOME is the standard convention sims and their dependencies (JEOD_HOME,
+  // RTI_HOME, ...) use for "where this package lives on disk" and is just as
+  // safe - the whole point of showing these in "Show Resolved Include Paths"
+  // is to let you check a *_HOME landed where you expect.
+  const safeToLogValue = (name: string) =>
+    name.startsWith('TRICK_') || name === 'PATH' || /_HOME$/i.test(name);
 
   context.subscriptions.push(
     vscode.commands.registerCommand('trick.updateEnvironmentFromShell', async () => {
