@@ -1,6 +1,5 @@
 {
-  "require": ["ts-node/register"],
+  "require": ["./test/register.js"],
   "extension": ["ts"],
-  "spec": "src/test/**/*.test.ts",
-  "node-option": ["no-experimental-strip-types"]
+  "spec": "src/test/**/*.test.ts"
 }
