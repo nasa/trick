@@ -98,8 +98,10 @@ below.
 One should:
 
 * Complete the [Trick Tutorial](https://nasa.github.io/trick/tutorial/Tutorial).
-* Have [Node.js](https://nodejs.org/) (18+) and `npm` installed to build the
-  extension package.
+* Use VS Code 1.146.0 or newer for the current extension. Node.js is not
+  needed to install a prebuilt VSIX.
+* To build from source, use the latest [Node.js LTS](https://nodejs.org/) and
+  its bundled `npm`, as CI does.
 * Install the
   [C/C++ extension (`ms-vscode.cpptools`)](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools)
   in VS Code to get the C/C++ IntelliSense integration. Syntax highlighting, snippets,
@@ -114,31 +116,32 @@ One should:
 <a id=building-the-extension></a>
 ## Building the Extension
 
-Every [Trick release](https://github.com/nasa/trick/releases) has a prebuilt
-`vscode-trick-<version>.vsix` attached as a release asset, built and tested by CI — if
-you just want to install the extension, grab that and skip straight to
-[Installing the Extension](#installing-the-extension).
+Look under **Assets** on the [Trick release](https://github.com/nasa/trick/releases)
+you use. If it lists `vscode-trick-<version>.vsix`, download that file and skip to
+[Installing the Extension](#installing-the-extension). Older releases may not
+have a VSIX.
 
 To build it yourself instead (for example, to try local changes), from a Trick source
 checkout:
 
 ```sh
 cd vscode-trick
-npm install
+npm ci
 npm run package
 ```
 
-This produces `vscode-trick-<version>.vsix` in that directory.
+On the development branch this produces `vscode-trick-0.0.0-dev.vsix` in
+that directory. Release CI uses the Trick release version instead.
 
 ---
 
 <a id=installing-the-extension></a>
 ## Installing the Extension
 
-From a terminal:
+From a terminal, pass the actual path to the file you downloaded or built:
 
 ```sh
-code --install-extension vscode-trick-<version>.vsix
+code --install-extension /path/to/downloaded.vsix
 ```
 
 Or from VS Code's UI: open the Extensions view, click the `...` menu in its top

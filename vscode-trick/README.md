@@ -154,6 +154,7 @@ watched variable, rather than entries in the Command Palette.
 
 ## Requirements
 
+- VS Code 1.146.0 or newer.
 - [C/C++ extension (`ms-vscode.cpptools`)](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools)
   for the C/C++ IntelliSense integration. Syntax highlighting, snippets, and include
   navigation work without it.
@@ -242,30 +243,47 @@ the Command Palette for any of them.
 
 ## Installing
 
-This extension isn't currently published to the VS Code Marketplace. Install it from
-a `.vsix` package instead — either download the one attached to the corresponding
-[GitHub release](https://github.com/nasa/trick/releases) (built and tested by CI), or
-build it yourself:
+This extension isn't published to the VS Code Marketplace. Open the
+[Trick release](https://github.com/nasa/trick/releases) you use and look under
+**Assets** for `vscode-trick-<version>.vsix`. Install it with
+`code --install-extension /path/to/downloaded.vsix`, or use **Install from
+VSIX...** in VS Code's Extensions view. Older releases may not have a VSIX.
+
+To install a local development build, use the latest [Node.js LTS](https://nodejs.org/):
 
 ```sh
 cd vscode-trick
-npm install
-npm run package          # produces vscode-trick-<version>.vsix
-code --install-extension vscode-trick-<version>.vsix
+npm ci
+npm run package
+code --install-extension vscode-trick-0.0.0-dev.vsix
 ```
-
-Or, from VS Code's UI: Extensions view → `...` menu → **Install from VSIX...**, and
-pick the `.vsix` file.
 
 ## Building from source
 
+From `vscode-trick/`:
+
 ```sh
-npm install
+npm ci
 npm run compile   # type-check + bundle to dist/extension.js
 npm test          # unit tests for sim config resolution, Python stubs/links, and build tasks
 ```
 
 Press F5 in this directory to launch an Extension Development Host for manual testing.
+
+## Releasing (maintainers)
+
+Publishing a GitHub release manually triggers **vscode-trick release asset**.
+It tests the tagged source and packages the VSIX with the tag's version
+(without a leading `v`) in both the filename and the installed extension.
+No separate extension version bump is needed.
+
+Releases created by Release Please with `GITHUB_TOKEN` do not trigger other
+workflows. For those releases, or to recover a missing asset, open
+**Actions → vscode-trick release asset →
+Run workflow**, select `master` for the workflow definition, and enter the
+existing release tag. The tag must contain a buildable `vscode-trick/`.
+Leave **Replace an existing VSIX** unchecked unless you intend to overwrite
+the asset with that filename.
 
 ## Known limitations
 
