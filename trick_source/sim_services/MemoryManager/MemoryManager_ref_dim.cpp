@@ -1,16 +1,25 @@
-#include <stdio.h>
-#include <sys/types.h>
-#include <string.h>
-#include <sstream>
-#include <array>
-#include <algorithm>
-#include <regex>
-
 #include "trick/MemoryManager.hh"
-#include "trick/vval.h"
+
 #include "trick/attributes.h"
-#include "trick/reference.h"
 #include "trick/parameter_types.h"
+#include "trick/reference.h"
+#include "trick/vval.h"
+
+#include <algorithm>
+#include <array>
+#include <regex>
+#include <sstream>
+#include <stdio.h>
+#include <string.h>
+#include <sys/types.h>
+#include <tuple>
+
+// Attributes for enum elements of STL containers, one entry per key below.
+// References keep pointers to these entries, so an entry is never changed or freed once it is created.
+// Key: (element type name, units, "--" units flag, index level, io flags).
+// Any container field copied into an entry must be in the key.
+static std::map<std::tuple<std::string, std::string, int, int, int>, ATTRIBUTES> stl_enum_elem_attrs;
+static pthread_mutex_t stl_enum_elem_attrs_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 /*
  Updates R, a reference to an arrayed object, to a reference to the indexed sub-element of that arrayed object.
@@ -134,24 +143,43 @@ int Trick::MemoryManager::ref_dim( REF2* R, V_DATA* V) {
         {
             // Increment num_index first
             R->num_index++;
-            // Look up the enum attributes using the element type name
-            ENUMERATION_MAP::iterator enum_pos = enumeration_map.find(R->attr->stl_elem_type_name);
-            if (enum_pos != enumeration_map.end())
+            // Use the attribute structure for this enum element, creating it on first use. Each reference
+            // points to its own entry, so a later lookup of a different enum element doesn't change it.
+            // Elements keep the units of their container, "1" if it has none
+            const char* elem_units = (R->attr->units != NULL) ? R->attr->units : "1";
+            pthread_mutex_lock(&stl_enum_elem_attrs_mutex);
+            // Elements also keep the container's "--" units flag, which ICG stores in mods with units "1"
+            int elem_dashdash = R->attr->mods & TRICK_MODS_UNITSDASHDASH;
+            auto key = std::make_tuple(std::string(R->attr->stl_elem_type_name), std::string(elem_units), elem_dashdash,
+                                       R->num_index, (int)R->attr->io);
+            auto elem_attr_pos = stl_enum_elem_attrs.find(key);
+            if (elem_attr_pos == stl_enum_elem_attrs.end())
             {
-                // Create a temporary attribute structure for the enum element
-                static ATTRIBUTES temp_enum_attr;
-                memset(&temp_enum_attr, 0, sizeof(ATTRIBUTES));
-                temp_enum_attr.type = TRICK_ENUMERATED;
-                temp_enum_attr.type_name = R->attr->stl_elem_type_name;
-                temp_enum_attr.attr = enum_pos->second; // Point to ENUM_ATTR array
-                // Get actual enum size using generated io_src_sizeof function
-                size_t enum_size = io_src_sizeof_user_type(R->attr->stl_elem_type_name);
-                temp_enum_attr.size = (enum_size > 0) ? enum_size : sizeof(int); // Fall back to sizeof(int) if not found
-                temp_enum_attr.num_index = R->num_index; // Match the incremented indexing level
-                temp_enum_attr.units = (char*)"1"; // Default units for enums
-                temp_enum_attr.io = R->attr->io; // Preserve io flags from container
-                R->attr = &temp_enum_attr;
+                // add_attr_info converts the type name the way the enumeration map stores it, finds the
+                // ENUM_ATTR array even if no other variable has used the enum yet, and sets the size.
+                ATTRIBUTES enum_attr;
+                memset(&enum_attr, 0, sizeof(ATTRIBUTES));
+                if (add_attr_info(R->attr->stl_elem_type_name, &enum_attr, __FILE__, __LINE__) == 0
+                    && enum_attr.type == TRICK_ENUMERATED)
+                {
+                    enum_attr.type_name = R->attr->stl_elem_type_name;
+                    if (enum_attr.size == 0)
+                    {
+                        enum_attr.size = sizeof(int); // Fall back to sizeof(int) if the size function wasn't found
+                    }
+                    enum_attr.num_index = R->num_index; // Match the incremented indexing level
+                    enum_attr.units     = elem_units;
+                    enum_attr.mods      = elem_dashdash;
+                    enum_attr.io        = R->attr->io; // Preserve io flags from container
+                    elem_attr_pos       = stl_enum_elem_attrs.emplace(key, enum_attr).first;
+                }
             }
+            // If the enum attributes aren't found, the element stays TRICK_STL and is read as an int
+            if (elem_attr_pos != stl_enum_elem_attrs.end())
+            {
+                R->attr = &elem_attr_pos->second;
+            }
+            pthread_mutex_unlock(&stl_enum_elem_attrs_mutex);
         }
         // For primitive types, the variable server and other code handle STL types
         // by checking stl_elem_type when type == TRICK_STL
