@@ -14,9 +14,9 @@ namespace Trick {
         public:
 
             TCPConnection ();
-            explicit TCPConnection (int listen_socket);
-            explicit TCPConnection (SystemInterface * system_interface);
-            explicit TCPConnection (int listen_socket, SystemInterface * system_interface);
+            explicit TCPConnection(int listen_socket);
+            explicit TCPConnection(SystemInterface* system_interface);
+            explicit TCPConnection(int listen_socket, SystemInterface* system_interface);
 
             virtual int start() override;
 

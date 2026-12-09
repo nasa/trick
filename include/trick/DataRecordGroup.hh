@@ -67,12 +67,12 @@ namespace Trick {
     class LoggingCycle
     {
         public:
-        explicit LoggingCycle(double rate_in);
-        LoggingCycle() = default;
-        void set_rate(double rate_in);
-        double rate_in_seconds{}; /* (s) Logging rate in seconds */
-        long long rate_in_tics{}; /* (--) Logging rate in sim tics */
-        long long next_cycle_in_tics{}; /* (--) Next cycle in tics for logging */
+            explicit LoggingCycle(double rate_in);
+            LoggingCycle() = default;
+            void set_rate(double rate_in);
+            double rate_in_seconds {};       /* (s) Logging rate in seconds */
+            long long rate_in_tics {};       /* (--) Logging rate in sim tics */
+            long long next_cycle_in_tics {}; /* (--) Next cycle in tics for logging */
     };
 
     class DataRecordGroup : public Trick::SimObject {

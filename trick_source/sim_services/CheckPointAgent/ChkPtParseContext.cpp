@@ -5,23 +5,22 @@
 /**
  Constructor
  */
-ChkPtParseContext::ChkPtParseContext( Trick::MemoryManager *mem_mgr, std::istream* is ) {
+ChkPtParseContext::ChkPtParseContext(Trick::MemoryManager* mem_mgr, std::istream* is)
+{
+    // Set verif input and echo input flags.
+    verify_input = 0;
+    echo_input   = 0;
 
-   // Set verif input and echo input flags.
-   verify_input = 0;
-   echo_input = 0;
+    // Initialize the scanner
+    init_scanner();
 
-   // Initialize the scanner
-   init_scanner();
+    this->buf = (char*)calloc(0xffff, sizeof(char));
 
-   this->buf = (char*)calloc( 0xffff, sizeof(char));
+    this->bad_declaration_count = 0;
+    this->bad_assignment_count  = 0;
 
-   this->bad_declaration_count = 0;
-   this->bad_assignment_count = 0;
-
-   this->is = is;
-   this->mem_mgr = mem_mgr;
-
+    this->is      = is;
+    this->mem_mgr = mem_mgr;
 }
 
 /**
