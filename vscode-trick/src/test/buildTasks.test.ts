@@ -70,11 +70,28 @@ describe('buildTasks', () => {
   describe('buildTrickEnv', () => {
     it('prepends TRICK_HOME/bin to the existing PATH', () => {
       const env = buildTrickEnv('/opt/trick', '/usr/bin:/bin');
-      assert.deepStrictEqual(env, { PATH: `/opt/trick/bin${path.delimiter}/usr/bin:/bin` });
+      assert.strictEqual(env!.PATH, `/opt/trick/bin${path.delimiter}/usr/bin:/bin`);
     });
 
     it('returns undefined when TRICK_HOME could not be resolved, leaving PATH untouched', () => {
       assert.strictEqual(buildTrickEnv(undefined, '/usr/bin'), undefined);
+    });
+
+    it('carries the extension host\'s current process.env through to the task, not just PATH', () => {
+      // Guards the fix for env vars set at runtime via "Update Environment
+      // from Shell Command" (JEOD_HOME, RTI_HOME, ...) not reaching a build
+      // task - those land in process.env, not in some separate store, so a
+      // build task's env has to be built from it explicitly rather than
+      // relying on ShellExecutionOptions' implicit "merge with the parent
+      // process' environment", which is a different process than the
+      // extension host and doesn't see that Object.assign.
+      process.env.TRICK_VSCODE_TEST_VAR = 'from-shell-env-update';
+      try {
+        const env = buildTrickEnv('/opt/trick', '/usr/bin');
+        assert.strictEqual(env!.TRICK_VSCODE_TEST_VAR, 'from-shell-env-update');
+      } finally {
+        delete process.env.TRICK_VSCODE_TEST_VAR;
+      }
     });
   });
 
@@ -96,7 +113,8 @@ describe('buildTasks', () => {
   describe('buildTrickRunEnv', () => {
     it('adds TRICK_HOME on top of what buildTrickEnv sets', () => {
       const env = buildTrickRunEnv('/opt/trick', '/usr/bin');
-      assert.deepStrictEqual(env, { PATH: `/opt/trick/bin${path.delimiter}/usr/bin`, TRICK_HOME: '/opt/trick' });
+      assert.strictEqual(env!.PATH, `/opt/trick/bin${path.delimiter}/usr/bin`);
+      assert.strictEqual(env!.TRICK_HOME, '/opt/trick');
     });
 
     it('returns undefined when TRICK_HOME could not be resolved', () => {

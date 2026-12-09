@@ -32,6 +32,32 @@ export const TRICK_BUILD_COMMAND = 'trick-CP 2>&1 | cat';
 // reason.
 const BASH_SHELL_OPTIONS = { executable: '/bin/bash', shellArgs: ['-c'] };
 
+// ShellExecutionOptions.env is documented as being "merged with the parent
+// process' environment" when omitted/partial, but in practice that parent is
+// whatever ambient environment VS Code's task/pty host process already had -
+// not the extension host's own `process.env`, which is where "Trick: Update
+// Environment from Shell Command" (shellEnv.ts) actually lands captured vars
+// (JEOD_HOME, RTI_HOME, etc. via `Object.assign(process.env, diff)` in
+// extension.ts). Those two processes' environments were already shown to
+// diverge for exactly this reason - see shellEnv.ts's own doc comment on why
+// sourcing an env script in an integrated terminal tab never reaches the
+// extension host either. So a build task that only passes `{ PATH }` and
+// relies on the implicit merge can fail with unbound env vars even though
+// SimConfigProvider's own `make` calls (spawned directly from the extension
+// host, which does see the updated process.env) resolved just fine. Fixed by
+// explicitly spreading the extension host's current process.env into the
+// task's env instead of counting on the implicit merge - same defensive
+// pattern shellEnv.ts itself already uses when spawning its own child.
+function currentEnv(): { [key: string]: string } {
+  const env: { [key: string]: string } = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined) {
+      env[key] = value;
+    }
+  }
+  return env;
+}
+
 // TRICK_HOME/bin isn't guaranteed to be on PATH just because VS Code can find
 // TRICK_HOME (trick.home / auto-detection don't touch the shell's PATH), so
 // this is added explicitly rather than assuming the user's shell profile has it.
@@ -43,7 +69,7 @@ export function buildTrickEnv(
     return undefined;
   }
   const trickBin = path.join(trickHome, 'bin');
-  return { PATH: basePath ? `${trickBin}${path.delimiter}${basePath}` : trickBin };
+  return { ...currentEnv(), PATH: basePath ? `${trickBin}${path.delimiter}${basePath}` : trickBin };
 }
 
 export function createTrickBuildTask(

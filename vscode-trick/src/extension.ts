@@ -91,6 +91,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const output = vscode.window.createOutputChannel('Trick');
   context.subscriptions.push(output);
 
+  // Names (and, where safe, values) of every env var "Trick: Update
+  // Environment from Shell Command" has added or changed this session -
+  // surfaced in "Trick: Show Resolved Include Paths" so a $(SOME_VAR) that
+  // silently failed to expand in a sim's flags (SimConfigProvider's regex
+  // fallback leaves it as a literal, unexpandable token - see
+  // resolveViaRegex/expandMakeVars in simConfig.ts) is visible right next to
+  // the resolved config it affected, instead of only ever showing up as a
+  // missing -I path with no explanation. Accumulates across repeated
+  // invocations (e.g. one command for Trick core, another for JEOD) rather
+  // than only remembering the most recent one. Same redaction rule as the
+  // output-channel logging below: only TRICK_*/PATH values are worth
+  // showing, since anything else sourced from an arbitrary shell command
+  // could be a credential.
+  const shellEnvUpdates = new Map<string, string>();
+
   const simConfigs = new SimConfigProvider(output);
   context.subscriptions.push(simConfigs);
 
@@ -145,9 +160,41 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     })
   );
 
+  // DocumentLinkProvider has no onDidChangeX event an extension can fire to
+  // say "re-ask me" (unlike DiagnosticCollection.set, which pushes new
+  // squiggles immediately - see refreshDiagnostics below). So a .sm/S_define
+  // file already open when TRICK_HOME was unresolved gets its #include links
+  // computed once against an undefined SimConfig and never re-queried once
+  // SimConfigProvider resolves real sIncludes/cxxIncludes for it (e.g. after
+  // "Update Environment from Shell Command"). Disposing and re-registering
+  // the provider on invalidation is the usual workaround: changing the
+  // provider set for a language is itself a signal VS Code reacts to by
+  // re-requesting links for visible documents, which a no-op edit to the
+  // user's buffer would also achieve but at the cost of a spurious dirty flag.
   const linkProvider = new TrickIncludeLinkProvider(simConfigs);
+  let linkProviderRegistration: vscode.Disposable | undefined;
+  const refreshLinkProvider = () => {
+    linkProviderRegistration?.dispose();
+    linkProviderRegistration = vscode.languages.registerDocumentLinkProvider(
+      { language: 'trick-sdefine' },
+      linkProvider
+    );
+  };
+  refreshLinkProvider();
   context.subscriptions.push(
-    vscode.languages.registerDocumentLinkProvider({ language: 'trick-sdefine' }, linkProvider)
+    { dispose: () => linkProviderRegistration?.dispose() },
+    simConfigs.onDidInvalidate(refreshLinkProvider),
+    // onDidResolve matters just as much here as onDidInvalidate: a shared
+    // .sm file reached by more than one sim (getConfigForFile's merge case)
+    // can have its links first computed while only some of the reaching
+    // sims are cached yet - e.g. mid-activation, warmPrimarySimRoots
+    // resolves every primary sim concurrently, so one can easily finish
+    // (firing onDidResolve, not onDidInvalidate - that only fires for a
+    // root that was already cached and got cleared) after the file's links
+    // were already rendered against an incomplete merge. Without this, the
+    // extension never asks again once a later-resolving sim's config would
+    // have changed the answer.
+    simConfigs.onDidResolve(refreshLinkProvider)
   );
 
   const pythonLinkProvider = new TrickPythonLinkProvider(simConfigs);
@@ -239,6 +286,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       for (const doc of vscode.workspace.textDocuments) {
         refreshDiagnostics(doc);
       }
+    }),
+    // Same reasoning as the link provider's onDidResolve subscription above:
+    // a shared file's diagnostics can be computed while only some of the
+    // sims that reach it are cached (mid-activation race in
+    // warmPrimarySimRoots), and a later sim resolving for the first time
+    // fires onDidResolve, not onDidInvalidate.
+    simConfigs.onDidResolve(() => {
+      for (const doc of vscode.workspace.textDocuments) {
+        refreshDiagnostics(doc);
+      }
     })
   );
   vscode.workspace.textDocuments.forEach(refreshDiagnostics);
@@ -319,7 +376,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const config = await simConfigs.getConfig(simRoot);
       const doc = await vscode.workspace.openTextDocument({
         language: 'json',
-        content: JSON.stringify(config, null, 2),
+        content: JSON.stringify(
+          { ...config, shellEnvUpdates: Object.fromEntries(shellEnvUpdates) },
+          null,
+          2
+        ),
       });
       await vscode.window.showTextDocument(doc, { preview: true });
     })
@@ -327,10 +388,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const LAST_ENV_COMMAND_KEY = 'trick.env.lastCommand';
   // Values are only worth logging for vars whose contents are inherently
-  // non-secret (TRICK_* flags/paths, PATH itself) - everything else from an
-  // arbitrary sourced script could be a credential, token, etc, so only its
-  // name is ever written to the output channel or shown in a message.
-  const safeToLogValue = (name: string) => name.startsWith('TRICK_') || name === 'PATH';
+  // non-secret - everything else from an arbitrary sourced script could be a
+  // credential, token, etc, so only its name is ever written to the output
+  // channel or shown in a message. TRICK_*/PATH are always paths/flags;
+  // *_HOME is the standard convention sims and their dependencies (JEOD_HOME,
+  // RTI_HOME, ...) use for "where this package lives on disk" and is just as
+  // safe - the whole point of showing these in "Show Resolved Include Paths"
+  // is to let you check a *_HOME landed where you expect.
+  const safeToLogValue = (name: string) =>
+    name.startsWith('TRICK_') || name === 'PATH' || /_HOME$/i.test(name);
 
   context.subscriptions.push(
     vscode.commands.registerCommand('trick.updateEnvironmentFromShell', async () => {
@@ -382,6 +448,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }
 
       Object.assign(process.env, diff);
+      for (const name of changedNames) {
+        shellEnvUpdates.set(name, safeToLogValue(name) ? diff[name] : '(value hidden - not TRICK_*/PATH)');
+      }
       output.appendLine(
         `[update-environment] ${userCommand}\nUpdated: ${changedNames
           .map((name) => (safeToLogValue(name) ? `${name}=${diff[name]}` : name))
