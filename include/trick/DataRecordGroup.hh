@@ -67,7 +67,7 @@ namespace Trick {
     class LoggingCycle
     {
         public:
-        LoggingCycle(double rate_in);
+        explicit LoggingCycle(double rate_in);
         LoggingCycle() = default;
         void set_rate(double rate_in);
         double rate_in_seconds{}; /* (s) Logging rate in seconds */

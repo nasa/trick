@@ -5,7 +5,7 @@
 /**
  Constructor
  */
-ChkPtParseContext::ChkPtParseContext( Trick::MemoryManager *mem_mgr, std::istream* is = &std::cin ) {
+ChkPtParseContext::ChkPtParseContext( Trick::MemoryManager *mem_mgr, std::istream* is ) {
 
    // Set verif input and echo input flags.
    verify_input = 0;

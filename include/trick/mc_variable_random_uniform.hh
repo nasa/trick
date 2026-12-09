@@ -29,7 +29,7 @@ class MonteCarloVariableRandomUniform : public MonteCarloVariableRandom
  #endif
 
  public:
-  MonteCarloVariableRandomUniform( const std::string & var_name,
+  explicit MonteCarloVariableRandomUniform( const std::string & var_name,
                                    unsigned int seed = 0,
                                    double       lower_bound = 0.0,
                                    double       upper_bound = 1.0);
@@ -54,7 +54,7 @@ class MonteCarloVariableRandomUniformInt : public MonteCarloVariableRandom
  #endif
 
  public:
-  MonteCarloVariableRandomUniformInt( const std::string & var_name,
+  explicit MonteCarloVariableRandomUniformInt( const std::string & var_name,
                                       unsigned int seed = 0,
                                       double       lower_bound = 0,
                                       double       upper_bound = 1);

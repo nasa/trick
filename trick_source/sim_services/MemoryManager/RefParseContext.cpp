@@ -4,7 +4,7 @@
 
 /**
  Constructor
- */ RefParseContext::RefParseContext( Trick::MemoryManager *in_mem_mgr, std::istream* in_is = &std::cin ) {
+ */ RefParseContext::RefParseContext( Trick::MemoryManager *in_mem_mgr, std::istream* in_is ) {
 
    // Set verif input and echo input flags.
    verify_input = 0;

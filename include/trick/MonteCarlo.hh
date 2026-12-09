@@ -80,7 +80,7 @@ namespace Trick {
          *
          * @param id unique indentifier
          */
-        MonteRun(unsigned int in_id) :
+        explicit MonteRun(unsigned int in_id) :
             id(in_id),
             num_tries(0),
             start_time(0),
@@ -178,7 +178,7 @@ namespace Trick {
          *
          * @param name the slave's machine's name
          */
-        MonteSlave(std::string name = "localhost") :
+        explicit MonteSlave(std::string name = "localhost") :
             id(0),
             state(MC_UNINITIALIZED),
             port(0),

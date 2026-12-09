@@ -119,7 +119,7 @@ namespace Trick {
              @param in_clock - incoming pointer to a Clock to use for simulation time sync
              @param in_timer - incoming pointer to a Timer to use for pausing between real-time frames
              */
-            RealtimeSync( Trick::Clock * in_clock , Trick::Timer * in_timer = NULL ) ;
+            explicit RealtimeSync( Trick::Clock * in_clock , Trick::Timer * in_timer = NULL ) ;
 
             /**
              @brief This is the destructor of the RealtimeSync class.

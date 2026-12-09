@@ -30,7 +30,7 @@ class JITEvent : public Trick::Event {
     public:
         JITEvent() ;
 
-        JITEvent(std::string func_name, std::string in_name = "JIT_no_name" , double in_cycle = 1.0) ;
+        explicit JITEvent(std::string func_name, std::string in_name = "JIT_no_name" , double in_cycle = 1.0) ;
 
         /** calls the function_ptr job */
         virtual int process( long long curr_time ) ;

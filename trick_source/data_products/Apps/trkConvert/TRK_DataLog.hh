@@ -22,7 +22,7 @@ class TRK_DataLog {
 
     // Constructors
     TRK_DataLog(){}
-    TRK_DataLog(std::string fileName);
+    explicit TRK_DataLog(std::string fileName);
 
     std::string getFileName() const;
     int  parameterCount() const;

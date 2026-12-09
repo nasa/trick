@@ -37,7 +37,7 @@ class MonteCarloVariableRandomNormal : public MonteCarloVariableRandom
   bool truncated_high;
 
  public:
-  MonteCarloVariableRandomNormal( const std::string & var_name,
+  explicit MonteCarloVariableRandomNormal( const std::string & var_name,
                                   unsigned int       seed = 0,
                                   double             mean = 0,
                                   double             stdev = 1);

@@ -20,7 +20,7 @@ namespace Trick {
         public:
 
             TCPClientListener ();
-            TCPClientListener (SystemInterface * system_interface);
+            explicit TCPClientListener (SystemInterface * system_interface);
 
             virtual ~TCPClientListener ();
 

@@ -54,7 +54,7 @@ namespace Trick {
          * @param name the fully qualified name of the simulation variable to which this MonteVarCalculated refers
          * @param unit this variable's units
          */
-        MonteVarCalculated(std::string name, std::string unit = "");
+        explicit MonteVarCalculated(std::string name, std::string unit = "");
 
         // Describes the various properties of this variable.
         std::string describe_variable();
