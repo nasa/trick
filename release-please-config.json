@@ -2,6 +2,12 @@
   "packages": {
     ".": {
       "release-type": "simple",
+      "release-as": "25.2.0",
+      "include-v-in-tag": false,
+      "extra-files": [
+        { "type": "generic", "path": "share/trick/trick_ver.txt" },
+        { "type": "generic", "path": "trick_source/java/pom.xml" }
+      ],
       "changelog-sections": [
         { "type": "feat", "section": "Added" },
         { "type": "fix", "section": "Fixed" },
