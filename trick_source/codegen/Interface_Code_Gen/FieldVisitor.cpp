@@ -1,19 +1,19 @@
-
-#include <iostream>
-
-#include "llvm/Support/CommandLine.h"
-#include "clang/Basic/SourceManager.h"
-#include "clang/AST/RecordLayout.h"
-#include "clang/AST/ASTContext.h"
-#include "clang/Sema/Sema.h"
-
 #include "FieldVisitor.hh"
-#include "FieldDescription.hh"
+
 #include "ClassValues.hh"
-#include "EnumValues.hh"
 #include "ClassVisitor.hh"
 #include "CommentSaver.hh"
+#include "EnumValues.hh"
+#include "FieldDescription.hh"
 #include "Utilities.hh"
+
+#include "clang/AST/ASTContext.h"
+#include "clang/AST/RecordLayout.h"
+#include "clang/Basic/SourceManager.h"
+#include "clang/Sema/Sema.h"
+#include "llvm/Support/CommandLine.h"
+
+#include <iostream>
 
 extern llvm::cl::opt< int > debug_level ;
 
@@ -738,7 +738,4 @@ bool FieldVisitor::VisitVarDecl( clang::VarDecl *v ) {
     return true ;
 }
 
-FieldDescription * FieldVisitor::get_field_data() {
-    return fdes ;
-}
-
+FieldDescription* FieldVisitor::get_field_data() { return fdes; }

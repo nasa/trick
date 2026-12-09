@@ -1,10 +1,11 @@
+#include "trick/MemoryManager.hh"
+
+#include "MM_delete_var.hh"
+#include "MM_test.hh"
 
 #include <gtest/gtest.h>
-#include "trick/MemoryManager.hh"
-#include "MM_test.hh"
 #include <iostream>
 #include <type_traits>
-#include "MM_delete_var.hh"
 size_t CountMe::count = 0;
 
 /*

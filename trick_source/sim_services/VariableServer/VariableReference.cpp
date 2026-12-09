@@ -466,7 +466,7 @@ int Trick::VariableReference::writeValueAscii( std::ostream& out ) const {
         case TRICK_WCHAR:{
                 if (_var_info->attr->num_index == _var_info->num_index) {
                     // Promote the scalar so it is sent as a number, regardless of wchar_t signedness.
-                    out << +*static_cast<const wchar_t *>(buf_ptr);
+                    out << +*static_cast<const wchar_t*>(buf_ptr);
                 } else {
                     // convert wide char string char string
                     size_t len = wcs_to_ncs_len((wchar_t *)buf_ptr) + 1 ;

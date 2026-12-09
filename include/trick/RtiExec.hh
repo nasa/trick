@@ -6,10 +6,10 @@
 #ifndef RTIEXEC_HH
 #define RTIEXEC_HH
 
+#include "trick/RtiList.hh"
+
 #include <pthread.h>
 #include <vector>
-
-#include "trick/RtiList.hh"
 
 namespace Trick {
 

@@ -6,13 +6,13 @@
 #ifndef RTISTAGER_HH
 #define RTISTAGER_HH
 
+#include "trick/RtiEvent.hh"
+#include "trick/RtiExec.hh"
+#include "trick/RtiList.hh"
+
 #include <map>
 #include <pthread.h>
 #include <vector>
-
-#include "trick/RtiEvent.hh"
-#include "trick/RtiList.hh"
-#include "trick/RtiExec.hh"
 
 namespace Trick {
 
