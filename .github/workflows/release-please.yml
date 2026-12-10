@@ -24,3 +24,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.release.outputs.tag_name }}
         run: gh workflow run vscode-trick-release.yml --repo "$GITHUB_REPOSITORY" -f tag="$TAG"
+
+      # Append GitHub's "What's Changed" / "New Contributors" list below
+      # release-please's curated changelog section.
+      - name: Append GitHub-generated release notes
+        if: ${{ !cancelled() && steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+          printf '\n\n' >> notes.md
+          gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+            -f tag_name="$TAG" --jq .body >> notes.md
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
