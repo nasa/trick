@@ -3,71 +3,133 @@
 
 # How To Make A Trick Release
 
-This guide describes how to make a Trick release on GitHub
+Trick releases are automated with
+[release-please](https://github.com/googleapis/release-please). This guide
+covers what a maintainer still does by hand.
 
-## Close Open Issues
+## How it works
 
-Go through recently updated issues/pull requests and make sure that any open issues that have been fixed are merged and closed
+- Every pull request is squash-merged with a
+  [conventional commit](https://www.conventionalcommits.org/) title, e.g.
+  `fix: correct sleep timer overflow`. CI enforces this; allowed types are in
+  [`pr-title-lint.yml`](https://github.com/nasa/trick/blob/master/.github/workflows/pr-title-lint.yml).
+- On each push to `master`,
+  [`release-please.yml`](https://github.com/nasa/trick/blob/master/.github/workflows/release-please.yml)
+  keeps one open release pull request, `chore(master): release X.Y.Z`, up to
+  date. It contains:
+  - the next version, chosen from the commit types,
+  - the new `CHANGELOG.md` section, built from the pull request titles,
+  - `share/trick/trick_ver.txt` and `trick_source/java/pom.xml` set to that
+    version.
+- Merging the release pull request creates the release.
 
-## Make the release notes
+### How the version is chosen
 
-### Examples
+| Commits since the last release | Version bump |
+| --- | --- |
+| A breaking change (`feat!:`, `fix!:`, or a `BREAKING CHANGE:` footer) | Major |
+| At least one `feat:` | Minor |
+| Only `fix:`, `perf:`, and other types | Patch |
 
-<https://github.com/nasa/trick/releases>
+### What goes in the changelog
 
-### Steps
+- `feat` → Added; `fix` → Fixed; `perf`, `refactor` → Changed;
+  `revert` → Removed; `security` → Security; `deprecated` → Deprecated.
+- `chore`, `docs`, `test`, `ci`, `style`, and `build` are hidden.
 
-- Review closed issues, pull requests, and commits since the last release and make a bulleted list of major changes
-  - UI Changes
-  - Header Changes
-  - Dependency Changes
-  - Major Bugfixes
-  - New features, tools, and example sims
-  - New OS/distro support
-  - New dependency support (such as LLVM/GCC versions)
-  - Major Documentation changes
+The mapping is in
+[`release-please-config.json`](https://github.com/nasa/trick/blob/master/release-please-config.json).
 
-## Choose a version number
+## Before the release
 
-- Advance major version number if there are interface changes or other major build-breaking changes
-- Advance minor version number if there are major improvements or new features that are not build breaking
-- Advance patch/tiny version number for hotfixes or other bugfixes
+1. **Merge everything planned for the release** and close the issues it fixes.
+2. **Check the release pull request** (label `autorelease: pending`):
+   - The title shows the version you want.
+   - The changelog lists the expected changes.
+   - `trick_ver.txt` and `pom.xml` are set to the release version.
+3. **If the version is wrong**, merge a `chore:` pull request that adds
+   `"release-as": "X.Y.Z"` to the `"."` package in
+   `release-please-config.json`. The release pull request regenerates with that
+   version. The prerelease bump pull request removes the line after the
+   release.
+4. **Clean up the changelog right before merging**, after everything else is
+   merged. Any later merge to `master` regenerates the release pull request and
+   discards manual edits. Make the same edits in both places:
+   - `CHANGELOG.md` on the `release-please--branches--master` branch, which
+     becomes `CHANGELOG.md` on `master`.
+   - The changelog section of the release pull request's description, which
+     becomes the GitHub Release notes. Keep the `## [X.Y.Z]` heading and the
+     bot's opening and closing lines.
 
-## Change the version numbers in the master branch
+   To change an entry for good, fix the pull request title before release
+   instead; entries come straight from the titles.
 
-### Example
+## Make the release
 
-<https://github.com/nasa/trick/commit/a317c222748e706e89b7f344f6910d1f39824feb>
+1. On the release pull request, click **Approve and run workflows** if its
+   checks are waiting for approval. Pull requests opened by the
+   `github-actions` bot need a maintainer to start their checks.
+2. Squash-merge the release pull request, keeping its title.
 
-### Steps
+`release-please.yml` then:
 
-- In share/trick/trick_ver.txt change the "current_version" string to match the new version number and remove any suffixes (like: "-beta").
-- In trick_source/java/pom.xml change the \<version\> tag to the new version and remove any suffixes.
+| Result | Notes |
+| --- | --- |
+| Tag `X.Y.Z` and the GitHub Release | Marked Latest |
+| Release notes | The changelog section, followed by GitHub's generated "What's Changed", "New Contributors", and "Full Changelog" |
+| `vscode-trick-X.Y.Z.vsix` asset | Built and uploaded by `vscode-trick-release.yml` |
+| `.deb`, `.rpm`, and signature assets | Built, signed, and uploaded by `publish_packages.yml` |
+| Homebrew formula pull request | `chore: bump Homebrew formula to X.Y.Z` |
+| Prerelease bump pull request | `chore: bump version to X.Y.(Z+1)-beta` |
 
-## Create a commit, tag, and push to github.com
+The assets appear a few minutes after the release, when their workflows
+finish.
 
-- `git commit -m "update version numbers for Trick Simulation Environment X.Y.Z"`
-- `git tag -a <Version Number> -m "Trick Simulation Environment <Version Number>"` e.g. `git tag -a 25.0.0 -m "Trick Simulation Environment 25.0.0"`
-- `git push origin <tagname>`
+## After the release
 
-## Change version numbers back to prerelease and push
+### Homebrew formula pull request
 
-- Reverse the process of changing the version numbers in the files listed above; update to the next minor prerelease version (or major version if planning a major release soon).
-- Remember to add the -beta suffix to the version number
-- `git commit -m "update version numbers to prerelease X.Y.Z-beta"`
-- `git push origin master`
+The bot updates `url` and `sha256` in `Formula/trick.rb` for the new tarball.
 
-## Create the release through the github UI
+1. Click **Approve and run workflows** so `brew_tests` builds and tests the
+   bottles on macOS.
+2. When it passes, add the `pr-pull` label. `publish_commit` uploads the
+   bottles to the release, writes the bottle checksums into the formula, and
+   pushes it to `master`. The pull request is then marked merged.
 
-- This process is subject to change, so I'm posting the link to GitHub documentation here:
-  - <https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository#creating-a-release>
+### Prerelease bump pull request
 
-## Create packages after release is made
+The bot sets `trick_ver.txt` and `pom.xml` to `X.Y.(Z+1)-beta` and removes any
+`release-as` line from `release-please-config.json`.
 
-### macOS
+1. Review the diff. For a different prerelease version, edit the branch before
+   merging and keep the `x-release-please-version` comments on the version
+   lines.
+2. Click **Approve and run workflows**, then merge.
 
-- open a PR that updates `Formula/trick.rb`
-  - with new url to trick source tarball located at `https://github.com/nasa/trick/archive/refs/tags/<tag>.tar.gz`, and
-  - with new sha256 hash of the tarball (`sha256 trick-<X.Y.Z>.tar.gz`)
-- after `brew_test` github action runs on the PR and passes, label the PR as `pr-pull`
-  - `publish_commit` will then attach the bottles to the release at `https://github.com/nasa/trick/releases/` and merge in the updated formula
+The next release pull request replaces the `-beta` version with the release
+version.
+
+### Check the release
+
+- The tag has no `v` prefix (`X.Y.Z`).
+- The assets are attached: `.vsix`, `.deb`, `.rpm`, and the `.asc` signature
+  files. The macOS bottles arrive after the formula pull request is labeled.
+
+## If something is missing
+
+The release is not affected when an asset step fails. Re-run the workflow from
+**Actions → \<workflow\> → Run workflow**, select `master`, and enter the
+release tag:
+
+| Missing | Workflow |
+| --- | --- |
+| `.vsix` | vscode-trick release asset |
+| `.deb` / `.rpm` | publish deb/rpm packages |
+
+Leave the replace option unchecked unless you mean to overwrite an asset that
+is already attached.
+
+For missing release notes sections, edit the release and click
+**Generate release notes**. For a missing formula or prerelease bump pull
+request, make the change by hand as described above.
