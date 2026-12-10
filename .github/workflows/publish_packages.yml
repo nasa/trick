@@ -1,10 +1,10 @@
 name: publish deb/rpm packages
 
-# Mirrors the bottle-publishing flow in publish_commit.yml: a maintainer opens
-# a small PR (e.g. "brew: trick X.Y.Z", see Formula/trick.rb) once the GitHub
-# release for a version already exists, and labels it `pr-pull`. That label
-# is the trigger here too -- this workflow builds a .deb and a .rpm straight
-# from the release tag's source and attaches them to that same release.
+# Builds a .deb and a .rpm straight from a release tag's source and attaches
+# them to that release. release-please.yml starts this workflow with the new
+# tag when it creates a release (releases created with GITHUB_TOKEN don't fire
+# `release: published`). It also runs for releases published by a person, and
+# can be re-run from Actions -> Run workflow with an existing tag.
 # No manual edits to spec/debian files are needed per release: the version is
 # read from the release tag itself.
 #
@@ -23,30 +23,36 @@ name: publish deb/rpm packages
 # ubuntu:24.04) -- a detached signature has no tool dependency beyond gpg
 # itself and verifies the same way on any distro.
 on:
-  pull_request_target:
-    types:
-      - labeled
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing Trick release tag to build packages for
+        type: string
+        required: true
+      replace:
+        description: Replace existing .deb/.rpm assets with the same names
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-  # ── Resolve the release this label is publishing ──────────────────────────
+  # ── Resolve the release tag to build ───────────────────────────────────────
   resolve:
-    if: contains(github.event.pull_request.labels.*.name, 'pr-pull')
     runs-on: ubuntu-22.04
     permissions:
       contents: read
     outputs:
       tag: ${{ steps.release.outputs.tag }}
     steps:
-      - name: Find release tag
+      - name: Resolve release tag
         id: release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
   # ── Build .deb ─────────────────────────────────────────────────────────────
   build-deb:
@@ -152,7 +158,7 @@ jobs:
           dnf install -y rpmdevtools rpm-build rpm-sign gnupg2 wget \
             bison clang flex git llvm make maven swig cmake clang-devel gcc gcc-c++ \
             java-11-openjdk-devel libxml2-devel llvm-devel llvm-static ncurses-devel \
-            openmotif openmotif-devel perl perl-Digest-MD5 udunits2 udunits2-devel \
+            perl perl-Digest-MD5 udunits2 udunits2-devel \
             which zlib-devel gtest-devel libX11-devel libXt-devel python3-devel \
             diffutils hdf5-devel gsl-devel
 
@@ -224,6 +230,8 @@ jobs:
       - name: Upload packages to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          REPLACE: ${{ github.event_name == 'workflow_dispatch' && inputs.replace }}
         run: |
           shopt -s nullglob
           files=(packages/*.deb packages/*.rpm packages/*.asc)
@@ -233,7 +241,6 @@ jobs:
             exit 1
           fi
 
-          gh release upload "${{ needs.resolve.outputs.tag }}" \
-            --repo "$GITHUB_REPOSITORY" \
-            --clobber \
-            "${files[@]}"
+          flags=(--repo "$GITHUB_REPOSITORY")
+          if [[ "$REPLACE" == true ]]; then flags+=(--clobber); fi
+          gh release upload "${flags[@]}" -- "$TAG" "${files[@]}"

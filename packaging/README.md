@@ -15,13 +15,18 @@ built and published automatically by
 
 ## How a release gets packages
 
-1. The GitHub release for a version is cut (release-please).
-2. A maintainer opens the usual Homebrew bump PR (e.g. "brew: trick X.Y.Z")
-   and labels it `pr-pull`, same as today.
-3. That label fires `publish_packages.yml`, which builds a `.deb` (Ubuntu
-   24.04 container) and a `.rpm` (AlmaLinux 9 container) from the release
-   tag's source and uploads both to that release — no spec/debian edits,
-   no local `rpmbuild`/`deb_build` steps required.
+1. release-please creates the GitHub release for a version.
+2. `release-please.yml` then starts `publish_packages.yml` with the new tag.
+   (It also runs when a person publishes a release.)
+3. `publish_packages.yml` builds a `.deb` (Ubuntu 24.04 container) and a
+   `.rpm` (AlmaLinux 9 container) from the release tag's source and uploads
+   both to that release — no spec/debian edits, no local
+   `rpmbuild`/`deb_build` steps required.
+
+If the packages are missing from a release, open **Actions → publish deb/rpm
+packages → Run workflow**, select `master`, and enter the release tag. Check
+**Replace existing .deb/.rpm assets** only to overwrite packages already
+attached to that release.
 
 Maintainer-only setup (generating the signing key, loading repo secrets)
 lives in `packaging/MAINTAINERS.md`, not here — this file is for anyone
