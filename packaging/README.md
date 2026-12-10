@@ -23,7 +23,6 @@ built and published automatically by
    tag's source and uploads both to that release — no spec/debian edits,
    no local `rpmbuild`/`deb_build` steps required.
 
-<<<<<<< HEAD
 Maintainer-only setup (generating the signing key, loading repo secrets)
 lives in `packaging/MAINTAINERS.md`, not here — this file is for anyone
 building, installing, or verifying the packages.
@@ -48,12 +47,12 @@ matters if you want to confirm a package actually came from this project.
 # the release you're installing from, or any release -- it's the same key).
 gpg --import trick-release-public.asc
 
-# rpm
+# rpm (signature is embedded in the .rpm itself)
 rpm --import trick-release-public.asc
 rpm -K trick-X.Y.Z-1.x86_64.rpm
 
-# deb (dpkg-sig embeds the signature in the .deb itself)
-dpkg-sig --verify trick_X.Y.Z-1_amd64.deb
+# deb (detached signature -- download trick_X.Y.Z-1_amd64.deb.asc too)
+gpg --verify trick_X.Y.Z-1_amd64.deb.asc trick_X.Y.Z-1_amd64.deb
 ```
 
 Before trusting a key you found bundled with the same release you're

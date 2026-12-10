@@ -14,8 +14,14 @@ name: publish deb/rpm packages
 # as repo secrets (not a personal key):
 #   TRICK_GPG_PRIVATE_KEY  - armored private key (gpg --export-secret-keys --armor)
 #   TRICK_GPG_PASSPHRASE   - its passphrase
-#   TRICK_GPG_KEY_ID       - key fingerprint/uid, used for %_gpg_name / dpkg-sig -k
+#   TRICK_GPG_KEY_ID       - key fingerprint/uid, used for %_gpg_name / gpg --local-user
 # See packaging/README.md for how to generate and load these.
+#
+# The .rpm is signed in-place via `rpm --addsign` (embedded signature). The
+# .deb is signed with a detached GPG signature (trick_*.deb.asc) rather than
+# dpkg-sig, which Debian/Ubuntu dropped from their archives (not present in
+# ubuntu:24.04) -- a detached signature has no tool dependency beyond gpg
+# itself and verifies the same way on any distro.
 on:
   pull_request_target:
     types:
@@ -62,7 +68,7 @@ jobs:
       - name: Install packaging tools
         run: |
           apt-get update
-          apt-get install -y build-essential devscripts debhelper dh-make equivs wget dpkg-sig gnupg
+          apt-get install -y build-essential devscripts debhelper dh-make equivs wget gnupg
 
       - name: Import signing key
         env:
@@ -100,9 +106,8 @@ jobs:
           umask 077
           echo -n "$GPG_PASSPHRASE" > /tmp/gpg-pass
           for f in build/trick_*.deb; do
-            dpkg-sig \
-              --gpg-options "--batch --pinentry-mode loopback --passphrase-file /tmp/gpg-pass" \
-              -k "$GPG_KEY_ID" --sign builder "$f"
+            gpg --batch --yes --pinentry-mode loopback --passphrase-file /tmp/gpg-pass \
+              --local-user "$GPG_KEY_ID" --armor --detach-sign --output "${f}.asc" "$f"
           done
           rm -f /tmp/gpg-pass
 
@@ -113,7 +118,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: trick_deb
-          path: build/trick_*.deb
+          path: |
+            build/trick_*.deb
+            build/trick_*.deb.asc
           if-no-files-found: error
 
       - name: Upload public key artifact
