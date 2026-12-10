@@ -6,12 +6,21 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write # needed for gh workflow run to start vscode-trick-release.yml
 
 jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
       - uses: googleapis/release-please-action@v5
+        id: release
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      - name: Build and upload VS Code extension
+        if: ${{ steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: gh workflow run vscode-trick-release.yml --repo "$GITHUB_REPOSITORY" -f tag="$TAG"
