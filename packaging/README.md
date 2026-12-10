@@ -23,6 +23,7 @@ built and published automatically by
    tag's source and uploads both to that release — no spec/debian edits,
    no local `rpmbuild`/`deb_build` steps required.
 
+<<<<<<< HEAD
 Maintainer-only setup (generating the signing key, loading repo secrets)
 lives in `packaging/MAINTAINERS.md`, not here — this file is for anyone
 building, installing, or verifying the packages.
