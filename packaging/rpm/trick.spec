@@ -9,9 +9,9 @@ License:        National Aeronautics and Space Administration (NASA)
 URL:            https://github.com/nasa/%{name}
 Source0:        https://github.com/nasa/%{name}/archive/refs/tags/%{version}.tar.gz
 
-Requires:       bison clang flex git llvm make maven swig cmake clang-devel gcc gcc-c++ java-11-openjdk-devel libxml2-devel llvm-devel llvm-static ncurses-devel openmotif openmotif-devel perl perl-Digest-MD5 udunits2 udunits2-devel which zlib-devel gtest-devel libX11-devel libXt-devel python3-devel diffutils hdf5-devel gsl-devel
+Requires:       bison clang flex git llvm make maven swig cmake clang-devel gcc gcc-c++ java-11-openjdk-devel libxml2-devel llvm-devel llvm-static ncurses-devel perl perl-Digest-MD5 udunits2 udunits2-devel which zlib-devel gtest-devel libX11-devel libXt-devel python3-devel diffutils hdf5-devel gsl-devel
 
-BuildRequires:  bison clang flex git llvm make maven swig cmake clang-devel gcc gcc-c++ java-11-openjdk-devel libxml2-devel llvm-devel llvm-static ncurses-devel openmotif openmotif-devel perl perl-Digest-MD5 udunits2 udunits2-devel which zlib-devel gtest-devel libX11-devel libXt-devel python3-devel diffutils hdf5-devel gsl-devel
+BuildRequires:  bison clang flex git llvm make maven swig cmake clang-devel gcc gcc-c++ java-11-openjdk-devel libxml2-devel llvm-devel llvm-static ncurses-devel perl perl-Digest-MD5 udunits2 udunits2-devel which zlib-devel gtest-devel libX11-devel libXt-devel python3-devel diffutils hdf5-devel gsl-devel
 
 %description
 This package contains the necessary directories from the NASA Trick Simulation Development Framework, specifically "bin", "include", "libexec", "er7_utils" and "lib64", required for running Trick-based simulations.
