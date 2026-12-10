@@ -1,8 +1,8 @@
 class Trick < Formula
   desc "Simulation development framework"
   homepage "https://github.com/nasa/trick"
-  url "https://github.com/nasa/trick/archive/refs/tags/25.1.1.tar.gz"
-  sha256 "69a577668720ee9ab7fcf9312b486f53ba787f669432fa4c63bfc8e91b7b17da"
+  url "https://github.com/nasa/trick/archive/refs/tags/25.2.0.tar.gz"
+  sha256 "8fb4e43814795a6738ca58391bdd8209a10e9f64e5805ea9c6820d4c2d044a8f"
   license "NASA-1.3"
   head "https://github.com/nasa/trick.git", branch: "master"
 
