@@ -40,8 +40,35 @@ const { SimConfigProvider, isInNestedRepo, buildPythonPaths } = require('../simC
 const REPO_ROOT = path.resolve(__dirname, '../../..');
 const TRICK_HOME = REPO_ROOT;
 
+// Makefile.common refuses to run until ./configure has generated config_user.mk,
+// so make-based tests can only run against a configured checkout (not, e.g., the
+// fresh tag checkout used to package the release VSIX).
+const TRICK_CONFIGURED = fs.existsSync(path.join(TRICK_HOME, 'share/trick/makefiles/config_user.mk'));
+
 function makeProvider() {
   return new SimConfigProvider({ appendLine: () => undefined } as any);
+}
+
+// The PATH fallback only accepts a bin/ whose parent is named "trick", so point
+// PATH at a "trick" symlink to this checkout rather than relying on the checkout's
+// own directory name.
+function withTrickBinOnPath<T>(fn: (trickHome: string) => T): T {
+  const linkParent = fs.mkdtempSync(path.join(os.tmpdir(), 'vscode-trick-path-'));
+  const trickHome = path.join(linkParent, 'trick');
+  fs.symlinkSync(TRICK_HOME, trickHome, 'dir');
+  const savedPath = process.env.PATH;
+  const savedHome = process.env.TRICK_HOME;
+  delete process.env.TRICK_HOME;
+  try {
+    process.env.PATH = [path.join(trickHome, 'bin'), '/usr/bin', '/bin'].join(path.delimiter);
+    return fn(trickHome);
+  } finally {
+    process.env.PATH = savedPath;
+    if (savedHome !== undefined) {
+      process.env.TRICK_HOME = savedHome;
+    }
+    fs.rmSync(linkParent, { recursive: true, force: true });
+  }
 }
 
 describe('SimConfigProvider regex fallback', () => {
@@ -143,7 +170,7 @@ describe('SimConfigProvider regex fallback', () => {
   // fixes this by locating each variable's value directly instead of by
   // position.
   it('correctly attributes flags even when an included makefile prints $(info) noise first', async function () {
-    if (process.env.CI_NO_MAKE) {
+    if (process.env.CI_NO_MAKE || !TRICK_CONFIGURED) {
       this.skip();
     }
     const provider = makeProvider();
@@ -184,7 +211,18 @@ describe('SimConfigProvider regex fallback', () => {
     const provider = makeProvider();
     const file = path.join(TRICK_HOME, 'share', 'trick', 'sim_objects', 'default_trick_sys.sm');
     assert.strictEqual(provider.findSimRoot(file), undefined);
-    const config = await provider.getConfigForFile(file);
+    // Resolve TRICK_HOME by walking up from the file, not from a TRICK_HOME the
+    // caller may have pointed at another checkout.
+    const savedHome = process.env.TRICK_HOME;
+    delete process.env.TRICK_HOME;
+    let config;
+    try {
+      config = await provider.getConfigForFile(file);
+    } finally {
+      if (savedHome !== undefined) {
+        process.env.TRICK_HOME = savedHome;
+      }
+    }
     assert.ok(config, 'expected a fallback SimConfig for a file outside any sim');
     // ##include "trick/SimObject.hh" must resolve via TRICK_SYSTEM_CXXFLAGS (-isystem$TRICK_HOME/include)
     assert.ok(config!.cxxIncludes.some((d: string) => fs.existsSync(path.join(d, 'trick', 'SimObject.hh'))));
@@ -275,21 +313,12 @@ describe('SimConfigProvider regex fallback', () => {
 
   it('falls back to a trick/bin directory on PATH when walk-up and env fail', () => {
     const provider = makeProvider();
-    const savedPath = process.env.PATH;
-    const savedHome = process.env.TRICK_HOME;
-    delete process.env.TRICK_HOME;
-    try {
-      process.env.PATH = [path.join(TRICK_HOME, 'bin'), '/usr/bin', '/bin'].join(path.delimiter);
+    withTrickBinOnPath((trickHome) => {
       // Resolve from a directory with no ancestor Makefile.common (e.g. /tmp)
       // so only the PATH-based fallback can succeed.
       const resolved = provider.resolveTrickHome(path.parse(TRICK_HOME).root);
-      assert.strictEqual(resolved, TRICK_HOME);
-    } finally {
-      process.env.PATH = savedPath;
-      if (savedHome !== undefined) {
-        process.env.TRICK_HOME = savedHome;
-      }
-    }
+      assert.strictEqual(resolved, trickHome);
+    });
   });
 });
 
@@ -330,19 +359,10 @@ describe('SimConfigProvider.resolveTrickHomeWithSource', () => {
 
   it('reports "path" when found via a trick/bin directory on PATH', () => {
     const provider = makeProvider();
-    const savedPath = process.env.PATH;
-    const savedHome = process.env.TRICK_HOME;
-    delete process.env.TRICK_HOME;
-    try {
-      process.env.PATH = [path.join(TRICK_HOME, 'bin'), '/usr/bin', '/bin'].join(path.delimiter);
+    withTrickBinOnPath((trickHome) => {
       const resolved = provider.resolveTrickHomeWithSource(path.parse(TRICK_HOME).root);
-      assert.deepStrictEqual(resolved, { path: TRICK_HOME, source: 'path' });
-    } finally {
-      process.env.PATH = savedPath;
-      if (savedHome !== undefined) {
-        process.env.TRICK_HOME = savedHome;
-      }
-    }
+      assert.deepStrictEqual(resolved, { path: trickHome, source: 'path' });
+    });
   });
 
   it('reports "setting" when trick.home is configured, taking precedence over everything else', () => {
@@ -500,6 +520,10 @@ describe('SimConfigProvider.getConfigForFile', () => {
   it('falls through to the TRICK_HOME fallback for a file no cached sim reaches', async () => {
     const provider = makeProvider();
     const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vscode-trick-unreached-'));
+    // The orphan has no ancestor Trick checkout, so pin TRICK_HOME rather than
+    // depending on the caller's environment.
+    const savedHome = process.env.TRICK_HOME;
+    process.env.TRICK_HOME = TRICK_HOME;
     try {
       const orphanFile = path.join(workDir, 'orphan.sm');
       fs.writeFileSync(orphanFile, '');
@@ -507,6 +531,11 @@ describe('SimConfigProvider.getConfigForFile', () => {
       assert.ok(config);
       assert.strictEqual(config!.simRoot, TRICK_HOME);
     } finally {
+      if (savedHome === undefined) {
+        delete process.env.TRICK_HOME;
+      } else {
+        process.env.TRICK_HOME = savedHome;
+      }
       fs.rmSync(workDir, { recursive: true, force: true });
     }
   });

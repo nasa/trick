@@ -34,10 +34,14 @@ const END_MARKER = '__TRICK_ENV_END__';
  * `&&` before the dump means a failing user command (bad alias name, a
  * `source` of a script that errors) reports failure instead of silently
  * capturing an env that was never actually updated.
+ *
+ * `set +m` turns off the job control that `-i` enables, which would otherwise
+ * put each command in its own process group, out of reach of the timeout's
+ * process-group kill.
  */
 export function buildCaptureScript(userCommand: string): string {
   const dump = `ELECTRON_RUN_AS_NODE=1 "$TRICK_VSCODE_NODE" -e "process.stdout.write(JSON.stringify(process.env))"`;
-  return `${userCommand} && echo ${START_MARKER} && ${dump} && echo ${END_MARKER}`;
+  return `set +m 2>/dev/null; ${userCommand} && echo ${START_MARKER} && ${dump} && echo ${END_MARKER}`;
 }
 
 /**
@@ -160,6 +164,11 @@ export function captureShellEnv(
           child.kill('SIGKILL');
         }
       }
+      // Don't wait for 'close': a process that escaped the group kill can keep
+      // the pipes open until it exits on its own.
+      child.stdout.destroy();
+      child.stderr.destroy();
+      finish(() => reject(new ShellEnvCaptureError(`Timed out after ${timeoutMs}ms waiting for the command to finish.`)));
     }, timeoutMs);
 
     const finish = (fn: () => void) => {

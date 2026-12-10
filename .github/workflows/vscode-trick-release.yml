@@ -3,9 +3,22 @@ name: vscode-trick release asset
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing Trick release tag to build and upload to
+        type: string
+        required: true
+      replace:
+        description: Replace an existing VSIX with the same name
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
 
 jobs:
   package:
@@ -13,21 +26,49 @@ jobs:
     defaults:
       run:
         working-directory: vscode-trick
-
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
         with:
-          node-version: 20
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
 
       - run: npm ci
-
       - run: npm test
 
-      - run: npm run package
+      - name: Package the VSIX with the release version
+        id: package
+        run: |
+          version=${TAG#v}
+          npm version --no-git-tag-version --allow-same-version --ignore-scripts -- "$version"
+          test "$(node -p 'require("./package.json").version')" = "$version"
+          npm run package
+          echo "filename=vscode-trick-$version.vsix" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vscode-trick-vsix
+          path: vscode-trick/${{ steps.package.outputs.filename }}
+          if-no-files-found: error
+
+  upload:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vscode-trick-vsix
 
       - name: Upload .vsix to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.event.release.tag_name }}" --repo "$GITHUB_REPOSITORY" --clobber vscode-trick-*.vsix
+          REPLACE: ${{ github.event_name == 'workflow_dispatch' && inputs.replace }}
+        run: |
+          flags=(--repo "$GITHUB_REPOSITORY")
+          if [[ "$REPLACE" == true ]]; then flags+=(--clobber); fi
+          gh release upload "${flags[@]}" -- "$TAG" "vscode-trick-${TAG#v}.vsix"
