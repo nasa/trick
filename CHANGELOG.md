@@ -1,61 +1,56 @@
 # Changelog
 
-## [25.2.0](https://github.com/nasa/trick/compare/25.1.1...25.2.0) (2026-12-10)
-
-
-### ⚠ BREAKING CHANGES
-
-* remove the embedded CivetWeb server ([#2290](https://github.com/nasa/trick/issues/2290))
-* Remove fxplot and Fermi-ware integration ([#2214](https://github.com/nasa/trick/issues/2214))
-* Require bison >= 3.0 and remove premade parser fallback ([#2232](https://github.com/nasa/trick/issues/2232))
-* Param build ([#2034](https://github.com/nasa/trick/issues/2034))
-* Remove dead and deprecated code. ([#2190](https://github.com/nasa/trick/issues/2190))
-
-* Require bison &gt;= 3.0 and remove premade parser fallback ([#2232](https://github.com/nasa/trick/issues/2232)) ([27c44b7](https://github.com/nasa/trick/commit/27c44b7b87c628d281eaca02b1ecc60db5c5ee15))
-
+## [25.2.0] - 2026-12-10
 
 ### Added
 
-* Add enum value to SIE Enumerated Types tab ([#2281](https://github.com/nasa/trick/issues/2281)) ([6d360c5](https://github.com/nasa/trick/commit/6d360c5e5da8e5ec0098c6ad88be07c29447083c))
-* Add input processor and thread sync to frame logging data ([#2249](https://github.com/nasa/trick/issues/2249)) ([4384168](https://github.com/nasa/trick/commit/438416875413b3970db16dbc8a5f2b7df056d9ca))
-* Add TMM/MM calls for determining whether any errors while writing a checkpoint ([#2278](https://github.com/nasa/trick/issues/2278)) ([77683f4](https://github.com/nasa/trick/commit/77683f4085beddb1956838b1c8e7eddc247c5f3e))
-* Improve src and python path detection in vscode plugin ([#2291](https://github.com/nasa/trick/issues/2291)) ([ba52c55](https://github.com/nasa/trick/commit/ba52c55cb2ff013358affeb0eab796e5120c699d))
-* Param build ([#2034](https://github.com/nasa/trick/issues/2034)) ([b94fe63](https://github.com/nasa/trick/commit/b94fe633da13d6eb72b1f627ca7f10c523fe0950))
-* Realtime Frame information ([#2215](https://github.com/nasa/trick/issues/2215)) ([7a65824](https://github.com/nasa/trick/commit/7a658246c46030763b0e01cb46aa2c6476609db8))
-* Update vscode plugin ([#2288](https://github.com/nasa/trick/issues/2288)) ([6b248b9](https://github.com/nasa/trick/commit/6b248b90d18fd2a88d742872682a23884f063ebd))
-* VSCode plugin ([#2242](https://github.com/nasa/trick/issues/2242)) ([0412c9e](https://github.com/nasa/trick/commit/0412c9e9ac04ef88e3f1f459589d9157a533e58a))
-
-
-### Fixed
-
-* Add makefile rule for target sie in a sim directory. ([#2211](https://github.com/nasa/trick/issues/2211)) ([43a354e](https://github.com/nasa/trick/commit/43a354ee4c6c9ab228995e71f34a18e50c0ad670))
-* Avoid or fix the race conditions from improper frame logging init and internal thread switching ([#2299](https://github.com/nasa/trick/issues/2299)) ([3f67086](https://github.com/nasa/trick/commit/3f670861a94df36d1c39553d94824080da43b99c))
-* **build:** link ICG against clang component libs, not -lclang-cpp ([#2195](https://github.com/nasa/trick/issues/2195)) ([f8ad66c](https://github.com/nasa/trick/commit/f8ad66c0bd90590fd11ef179b01e4396c348ffb4))
-* Fixed dre and tv incorrectly erroring out on colons in var names ([#2296](https://github.com/nasa/trick/issues/2296)) ([9274eaf](https://github.com/nasa/trick/commit/9274eafccd1a40397d94dff183281a3a4fa6c2e6))
-* improve path following for includes ([#2275](https://github.com/nasa/trick/issues/2275)) ([149414f](https://github.com/nasa/trick/commit/149414fc16816c8b1934611f27f8262fc93049d7))
-* Interpret send_hs files using latin-1. ([#2213](https://github.com/nasa/trick/issues/2213)) ([8b25adf](https://github.com/nasa/trick/commit/8b25adf131b4886dfc11f1229c1acce621646326))
-* pathing fragility vs code ([#2301](https://github.com/nasa/trick/issues/2301)) ([f03d8da](https://github.com/nasa/trick/commit/f03d8da202d76a7cc5236361dfe5f49fdc2dae09))
-* pin vscode-trick build/run tasks to bash ([#2272](https://github.com/nasa/trick/issues/2272)) ([9719c8a](https://github.com/nasa/trick/commit/9719c8ad4d50b008a70b9a31cc3072d6bc74fca3))
-* repair corrupted package-lock.json in vscode-trick ([#2270](https://github.com/nasa/trick/issues/2270)) ([987964a](https://github.com/nasa/trick/commit/987964a4006547fedacade1e2a066ba51e497fc0))
-* Replace deprecated Bison directives ([#2224](https://github.com/nasa/trick/issues/2224)) ([79c866e](https://github.com/nasa/trick/commit/79c866e8979310b5e74d6dbb3e2092886666d26e))
-* resolve buffer overrun, double unlock, and queue cursor bugs in sim services ([#2282](https://github.com/nasa/trick/issues/2282)) ([ddd7afa](https://github.com/nasa/trick/commit/ddd7afa6625af35eda98c660e3d2c1f20daaebc2))
-* Resolve compilation warnings ([#2225](https://github.com/nasa/trick/issues/2225)) ([28c1721](https://github.com/nasa/trick/commit/28c172126510db853d3abf1d8ef12347194034c6))
-* Restoring absolute path check ([#2287](https://github.com/nasa/trick/issues/2287)) ([6461d7e](https://github.com/nasa/trick/commit/6461d7ee54cb656bbc3b9b350bddfa0e9160407b))
-* set JPerf frame size to match executive software frame by defaul… ([#2279](https://github.com/nasa/trick/issues/2279)) ([ed6bbea](https://github.com/nasa/trick/commit/ed6bbea7280e4a8fc0f53ddb54e8be5ba3a48f5b))
-* Simplify C++ standard handling in build ([#2223](https://github.com/nasa/trick/issues/2223)) ([04f492d](https://github.com/nasa/trick/commit/04f492da4eb93caa2873d02509353497aa65e4b2))
-* Update data recording not to assume every enum 4-byte int without checking its real size ([#2286](https://github.com/nasa/trick/issues/2286)) ([cdffdc9](https://github.com/nasa/trick/commit/cdffdc92679a830617ec31daaa8101fe1b10e536))
-* update frame_time calculation to account for frame's spin correctly ([#2254](https://github.com/nasa/trick/issues/2254)) ([b3eb8c5](https://github.com/nasa/trick/commit/b3eb8c583983d1fc4bda2e09b4a10468ac3d9b91))
-* Update STL checkpoint name encoding so _ becomes __, while all other punctuation characters become _. ([#2197](https://github.com/nasa/trick/issues/2197)) ([76b5cf6](https://github.com/nasa/trick/commit/76b5cf65847a36cb1dcf6e00646142dfc1304a76))
-* Use continuous job ids defined in enums instead of hard-coded for framelog. ([#2218](https://github.com/nasa/trick/issues/2218)) ([9512d24](https://github.com/nasa/trick/commit/9512d2495c5cd198478ba559745e6e36a274258b))
-* Version VS Code extension from release tags ([#2304](https://github.com/nasa/trick/issues/2304)) ([dcb5a99](https://github.com/nasa/trick/commit/dcb5a99b4abd5cff62c87e7e36fa4ab3bbc68631))
-* wrap text in issue templates ([#2222](https://github.com/nasa/trick/issues/2222)) ([6a65162](https://github.com/nasa/trick/commit/6a651622a688cb638844984dcffa3f618ca88cc5))
-
+- Add a VS Code extension (`vscode-trick`) with `S_define` language support, per-sim IntelliSense, build/run tasks, and live views of running sims ([#2242](https://github.com/nasa/trick/pull/2242), [#2288](https://github.com/nasa/trick/pull/2288), [#2291](https://github.com/nasa/trick/pull/2291)) (Sean Harmeyer)
+- Add `trick-rtjperf`, a live per-thread view of each job's share of the frame for a running sim that has frame logging on ([#2215](https://github.com/nasa/trick/pull/2215), [#2299](https://github.com/nasa/trick/pull/2299)) (Sean Harmeyer, Hong Chen, Brendan Fattig)
+- Add `JobData::prev_frame_time_seconds` and make `trick_sys.sched.all_jobs_vector` readable through the variable server ([#2215](https://github.com/nasa/trick/pull/2215)) (Sean Harmeyer, Hong Chen, Brendan Fattig)
+- Record `input_processor_run` jobs in frame logs and list the thread-sync and input-processor job queues in `S_job_execution` ([#2249](https://github.com/nasa/trick/pull/2249)) (Sean Harmeyer, Hong Chen)
+- Add `TMM_get_checkpoint_write_state()` and `MemoryManager::get_checkpoint_write_state()` for determining whether the last checkpoint was written without errors ([#2278](https://github.com/nasa/trick/pull/2278)) (Hong Chen)
+- Add a `-b <dir>` option to `trick-CP` that writes all simulation build output to a separate build directory ([#2034](https://github.com/nasa/trick/pull/2034)) (Patrick Herrington)
+- Add the `MINSTD_RAND_ENGINE` through `KNUTH_B_ENGINE` C++ `<random>` engine choices to `MonteVarRandom` ([#2190](https://github.com/nasa/trick/pull/2190)) (Brendan Fattig)
+- Show each enumerator's value alongside its label in the `trick-sie` Enumerated Types tab ([#2281](https://github.com/nasa/trick/pull/2281)) (Hong Chen)
+- Print a success, failure, or interrupted banner with a summary of error lines at the end of a top-level Trick `make` ([#2233](https://github.com/nasa/trick/pull/2233)) (Hong Chen)
+- Add GPG signatures for Linux release packages: a detached `.asc` for the `.deb` and an embedded signature for the `.rpm` ([#2308](https://github.com/nasa/trick/pull/2308)) (Sean Harmeyer, Hong Chen)
 
 ### Changed
 
-* Remove dead and deprecated code. ([#2190](https://github.com/nasa/trick/issues/2190)) ([ec6047b](https://github.com/nasa/trick/commit/ec6047b8bbd811daedab5b377311cf51c3417af0))
-* Remove fxplot and Fermi-ware integration ([#2214](https://github.com/nasa/trick/issues/2214)) ([887348b](https://github.com/nasa/trick/commit/887348b808d44b992cb215296483574bc3f19c7a))
-* remove the embedded CivetWeb server ([#2290](https://github.com/nasa/trick/issues/2290)) ([192e50f](https://github.com/nasa/trick/commit/192e50f10e913392f3a9db629887aec10f44c456))
+- **Breaking:** Require GCC 8.5 or newer and LLVM/Clang 14 or newer ([#2190](https://github.com/nasa/trick/pull/2190)) (Brendan Fattig)
+- **Breaking:** Require Bison 3.0 or newer; `configure` now checks the version and finds Homebrew's keg-only Bison on macOS ([#2232](https://github.com/nasa/trick/pull/2232)) (Brendan Fattig)
+- Make `MonteVarRandom`'s `TRICK_DEFAULT_ENGINE` use `std::mt19937` instead of silently falling back to Trick's own generators ([#2190](https://github.com/nasa/trick/pull/2190)) (Brendan Fattig)
+- Wait for a forked checkpoint write (`checkpoint_cpu()`) to finish before starting another checkpoint and before the simulation exits ([#2278](https://github.com/nasa/trick/pull/2278)) (Hong Chen)
+- Size `trick-jperf` frames to the executive software frame, now written to `S_job_execution`, instead of the average measured frame ([#2279](https://github.com/nasa/trick/pull/2279)) (Sean Harmeyer, Hong Chen)
+- Track header dependencies of Trick's own libraries with compiler-generated `.d` files instead of checked-in `Makefile_deps` files ([#2203](https://github.com/nasa/trick/pull/2203)) (Patrick Herrington, Brendan Fattig)
+- Replace the stale CMake build with a work-in-progress one that builds only `trick_utils`, `er7_utils`, and `trick-ICG`; autotools remains the supported build ([#2228](https://github.com/nasa/trick/pull/2228), [#2229](https://github.com/nasa/trick/pull/2229), [#2230](https://github.com/nasa/trick/pull/2230)) (Brendan Fattig)
+- Drop Motif from the installation prerequisites and the Homebrew formula; `trick-gxplot` needs only X11 and Xt ([#2271](https://github.com/nasa/trick/pull/2271)) (Brendan Fattig)
+
+### Removed
+
+- **Breaking:** Remove the embedded CivetWeb web server, including `CivetServer.sm`, the HTTP and WebSocket APIs, the web dashboard, and `--with-civetweb` ([#2290](https://github.com/nasa/trick/pull/2290)) (Brendan Fattig)
+- **Breaking:** Remove the `trick-fxplot` plotter and the Fermi plotting option in `trick-dp` and `trick-qp`; `trick-jxplot` is now always the default ([#2214](https://github.com/nasa/trick/pull/2214)) (Brendan Fattig)
+- Remove the `make depend` target and the `DEPFILE` variable from `Makefile.tricklib` ([#2203](https://github.com/nasa/trick/pull/2203)) (Patrick Herrington, Brendan Fattig)
+
+### Fixed
+
+- Record and serve enums that are not 4 bytes wide with their actual width and signedness in data recording and the variable server ([#2286](https://github.com/nasa/trick/pull/2286)) (Hong Chen)
+- Keep references to STL enum elements independent, so looking up an element of another enum type no longer changes earlier references, and keep the container's units ([#2286](https://github.com/nasa/trick/pull/2286)) (Hong Chen)
+- Encode `_` as `__` in STL checkpoint variable names so names that differ only in punctuation no longer collide; checkpoints using the old names still restore ([#2197](https://github.com/nasa/trick/pull/2197)) (Hong Chen)
+- Measure `RealtimeSync` frame times between synchronized frame boundaries so each frame includes its own sleep/spin, and update `actual_run_ratio` on overrun frames ([#2254](https://github.com/nasa/trick/pull/2254)) (Sean Harmeyer, Brendan Fattig)
+- Prevent a heap overrun in `Integrator::state_in()` and report an error when more states than `num_state` are passed ([#2282](https://github.com/nasa/trick/pull/2282)) (Brendan Fattig)
+- Stop the memory manager's `set_name_at()` from unlocking its mutex twice when the requested name already exists ([#2282](https://github.com/nasa/trick/pull/2282)) (Brendan Fattig)
+- Keep the scheduled job queue position correct when a job is removed, so the preceding job no longer runs twice in that pass ([#2282](https://github.com/nasa/trick/pull/2282)) (Brendan Fattig)
+- Initialize data recording groups only once when frame logging is turned on from the input file ([#2299](https://github.com/nasa/trick/pull/2299)) (Sean Harmeyer, Hong Chen)
+- Accept colons in variable names in `trick-dre` and `trick-tv` ([#2296](https://github.com/nasa/trick/pull/2296)) (Patrick Herrington)
+- Pair samples by time in `trick-jxplot` delta plots so runs recorded at different rates or start times are differenced correctly ([#2214](https://github.com/nasa/trick/pull/2214)) (Brendan Fattig)
+- Fall back to the `qt`, `wxt`, or `aqua` terminal in `trick-gxplot` when gnuplot has no `x11` terminal, as with Homebrew on macOS ([#2225](https://github.com/nasa/trick/pull/2225)) (Hong Chen)
+- Scale `drandom_gaussian()` by `RAND_MAX` on macOS so it no longer returns a nearly constant value ([#2225](https://github.com/nasa/trick/pull/2225)) (Hong Chen)
+- Name Trick threads on Linux regardless of the GCC minor version ([#2190](https://github.com/nasa/trick/pull/2190)) (Brendan Fattig)
+- Parse `send_hs` files that contain non-UTF-8 bytes in TrickOps instead of failing to decode them ([#2213](https://github.com/nasa/trick/pull/2213)) (M Arnold)
+- Accumulate `TRICKIFY_LDFLAGS` in the generated `S_overrides_trickify.mk` so a simulation can link more than one trickified library ([#2034](https://github.com/nasa/trick/pull/2034)) (Patrick Herrington)
+- Add the missing rule for the documented `make sie` simulation target, which regenerates `S_sie.resource` ([#2211](https://github.com/nasa/trick/pull/2211)) (Hong Chen)
+- Link `trick-ICG` on macOS against the Clang component libraries only, rather than also linking `-lclang-cpp` ([#2195](https://github.com/nasa/trick/pull/2195)) (Brendan Fattig)
 
 ## [25.1.1] - 2026-09-04
 
@@ -95,4 +90,5 @@
 - Set Clang language defaults with Clang 15 and newer ([#2164](https://github.com/nasa/trick/pull/2164)) (Will MacCormack)
 - Document GoogleTest as optional rather than a required installation dependency ([#2137](https://github.com/nasa/trick/pull/2137)) (Brendan Fattig)
 
+[25.2.0]: https://github.com/nasa/trick/releases/tag/25.2.0
 [25.1.1]: https://github.com/nasa/trick/releases/tag/25.1.1
