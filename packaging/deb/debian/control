@@ -1,0 +1,66 @@
+Source: trick
+Section: science
+Priority: optional
+Maintainer: Sean Harmeyer <sean.g.harmeyer@nasa.gov>
+Standards-Version: 4.6.0
+Homepage: https://github.com/nasa/trick
+Vcs-Git: https://github.com/nasa/trick.git
+Build-Depends:
+ debhelper (>= 10),
+ perl,
+ bison,
+ clang,
+ flex,
+ git,
+ llvm,
+ make,
+ maven,
+ swig,
+ cmake,
+ curl,
+ g++,
+ libx11-dev,
+ libxml2-dev,
+ libxt-dev,
+ python3-dev,
+ zlib1g-dev,
+ llvm-dev,
+ libclang-dev,
+ libudunits2-dev,
+ default-jdk,
+ zip,
+ libhdf5-dev,
+ libgsl-dev
+
+Package: trick
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ perl,
+ libx11-6,
+ libxml2,
+ libxt6,
+ python3,
+ zlib1g,
+ libgsl27,
+ clang,
+ flex,
+ llvm,
+ make,
+ maven,
+ swig,
+ cmake,
+ curl,
+ g++,
+ default-jdk,
+ libudunits2-dev,
+ python3-dev,
+ libhdf5-dev,
+ libgsl-dev,
+ zip
+Description: NASA Trick Simulation Environment
+ NASA Trick Simulation Environment is a simulation development
+ framework that generates simulation code and manages execution.
+ It requires compilers and build tools at runtime for building
+ user simulations, which are listed under Recommends.

@@ -1,0 +1,246 @@
+name: publish deb/rpm packages
+
+# Builds a .deb and a .rpm straight from a release tag's source and attaches
+# them to that release. release-please.yml starts this workflow with the new
+# tag when it creates a release (releases created with GITHUB_TOKEN don't fire
+# `release: published`). It also runs for releases published by a person, and
+# can be re-run from Actions -> Run workflow with an existing tag.
+# No manual edits to spec/debian files are needed per release: the version is
+# read from the release tag itself.
+#
+# Packaging inputs live in packaging/deb/debian and packaging/rpm/trick.spec.
+#
+# Both packages are signed with a dedicated "Trick release" GPG key, stored
+# as repo secrets (not a personal key):
+#   TRICK_GPG_PRIVATE_KEY  - armored private key (gpg --export-secret-keys --armor)
+#   TRICK_GPG_PASSPHRASE   - its passphrase
+#   TRICK_GPG_KEY_ID       - key fingerprint/uid, used for %_gpg_name / gpg --local-user
+# See packaging/README.md for how to generate and load these.
+#
+# The .rpm is signed in-place via `rpm --addsign` (embedded signature). The
+# .deb is signed with a detached GPG signature (trick_*.deb.asc) rather than
+# dpkg-sig, which Debian/Ubuntu dropped from their archives (not present in
+# ubuntu:24.04) -- a detached signature has no tool dependency beyond gpg
+# itself and verifies the same way on any distro.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing Trick release tag to build packages for
+        type: string
+        required: true
+      replace:
+        description: Replace existing .deb/.rpm assets with the same names
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # ── Resolve the release tag to build ───────────────────────────────────────
+  resolve:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - name: Resolve release tag
+        id: release
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+  # ── Build .deb ─────────────────────────────────────────────────────────────
+  build-deb:
+    needs: resolve
+    runs-on: ubuntu-22.04
+    container: ubuntu:24.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      TZ: Etc/UTC
+      VERSION: ${{ needs.resolve.outputs.tag }}
+    steps:
+      - name: Checkout packaging inputs
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            packaging/deb
+          sparse-checkout-cone-mode: false
+
+      - name: Install packaging tools
+        run: |
+          apt-get update
+          apt-get install -y build-essential devscripts debhelper dh-make equivs wget gnupg
+
+      - name: Import signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.TRICK_GPG_PRIVATE_KEY }}
+        run: echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+
+      - name: Fetch release source
+        run: |
+          mkdir -p build && cd build
+          wget -q "https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/${VERSION}.tar.gz"
+          tar -xzf "${VERSION}.tar.gz"
+          cp -r "$GITHUB_WORKSPACE/packaging/deb/debian" "trick-${VERSION}/debian"
+
+      - name: Install build dependencies (from debian/control)
+        run: |
+          cd build/trick-${VERSION}
+          mk-build-deps --install --remove -t "apt-get -y" debian/control
+
+      - name: Add changelog entry for this release
+        run: |
+          cd build/trick-${VERSION}/debian
+          dch --newversion "${VERSION}-1" --distribution noble --package trick \
+            "NASA Trick Simulation Environment version ${VERSION}"
+
+      - name: Build package
+        run: |
+          cd build/trick-${VERSION}
+          dpkg-buildpackage -b --no-sign
+
+      - name: Sign .deb
+        env:
+          GPG_KEY_ID: ${{ secrets.TRICK_GPG_KEY_ID }}
+          GPG_PASSPHRASE: ${{ secrets.TRICK_GPG_PASSPHRASE }}
+        run: |
+          umask 077
+          echo -n "$GPG_PASSPHRASE" > /tmp/gpg-pass
+          for f in build/trick_*.deb; do
+            gpg --batch --yes --pinentry-mode loopback --passphrase-file /tmp/gpg-pass \
+              --local-user "$GPG_KEY_ID" --armor --detach-sign --output "${f}.asc" "$f"
+          done
+          rm -f /tmp/gpg-pass
+
+      - name: Export public key
+        run: gpg --batch --armor --export "${{ secrets.TRICK_GPG_KEY_ID }}" > trick-release-public.asc
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: trick_deb
+          path: |
+            build/trick_*.deb
+            build/trick_*.deb.asc
+          if-no-files-found: error
+
+      - name: Upload public key artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: trick_public_key
+          path: trick-release-public.asc
+          if-no-files-found: error
+
+  # ── Build .rpm ─────────────────────────────────────────────────────────────
+  build-rpm:
+    needs: resolve
+    runs-on: ubuntu-22.04
+    container: almalinux:9
+    env:
+      VERSION: ${{ needs.resolve.outputs.tag }}
+    steps:
+      - name: Checkout packaging inputs
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            packaging/rpm
+          sparse-checkout-cone-mode: false
+
+      - name: Install packaging tools
+        run: |
+          dnf install -y dnf-plugins-core epel-release
+          dnf config-manager --set-enabled crb
+          dnf install -y rpmdevtools rpm-build rpm-sign gnupg2 wget \
+            bison clang flex git llvm make maven swig cmake clang-devel gcc gcc-c++ \
+            java-11-openjdk-devel libxml2-devel llvm-devel llvm-static ncurses-devel \
+            perl perl-Digest-MD5 udunits2 udunits2-devel \
+            which zlib-devel gtest-devel libX11-devel libXt-devel python3-devel \
+            diffutils hdf5-devel gsl-devel
+
+      - name: Import signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.TRICK_GPG_PRIVATE_KEY }}
+        run: echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+
+      - name: Build package
+        run: |
+          rpmdev-setuptree
+          cp packaging/rpm/trick.spec ~/rpmbuild/SPECS/trick.spec
+          cd ~/rpmbuild
+          spectool -g --define "_version ${VERSION}" -C SOURCES SPECS/trick.spec
+          rpmbuild -ba --define "_version ${VERSION}" SPECS/trick.spec
+          cp RPMS/x86_64/trick-*.rpm "$GITHUB_WORKSPACE/"
+
+      - name: Sign .rpm
+        env:
+          GPG_KEY_ID: ${{ secrets.TRICK_GPG_KEY_ID }}
+          GPG_PASSPHRASE: ${{ secrets.TRICK_GPG_PASSPHRASE }}
+        run: |
+          umask 077
+          echo -n "$GPG_PASSPHRASE" > /tmp/gpg-pass
+          cat > ~/.rpmmacros <<EOF
+          %_signature gpg
+          %_gpg_name ${GPG_KEY_ID}
+          %_gpg_path $HOME/.gnupg
+          %__gpg_sign_cmd %{__gpg} gpg --batch --yes --pinentry-mode loopback --passphrase-file /tmp/gpg-pass --no-armor --digest-algo sha256 --sign --detach-sign --output %{__signature_filename} %{__plaintext_filename}
+          EOF
+          rpm --addsign trick-*.rpm
+          rm -f /tmp/gpg-pass ~/.rpmmacros
+
+      - name: Upload .rpm artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: trick_rpm
+          path: trick-*.rpm
+          if-no-files-found: error
+
+  # ── Attach both packages to the release ─────────────────────────────────────
+  publish:
+    needs: [resolve, build-deb, build-rpm]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download .deb
+        uses: actions/download-artifact@v4
+        with:
+          pattern: trick_deb
+          merge-multiple: true
+          path: packages
+
+      - name: Download .rpm
+        uses: actions/download-artifact@v4
+        with:
+          pattern: trick_rpm
+          merge-multiple: true
+          path: packages
+
+      - name: Download public key
+        uses: actions/download-artifact@v4
+        with:
+          pattern: trick_public_key
+          merge-multiple: true
+          path: packages
+
+      - name: Upload packages to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          REPLACE: ${{ github.event_name == 'workflow_dispatch' && inputs.replace }}
+        run: |
+          shopt -s nullglob
+          files=(packages/*.deb packages/*.rpm packages/*.asc)
+
+          if (( ${#files[@]} == 0 )); then
+            echo "ERROR: No package files matched"
+            exit 1
+          fi
+
+          flags=(--repo "$GITHUB_REPOSITORY")
+          if [[ "$REPLACE" == true ]]; then flags+=(--clobber); fi
+          gh release upload "${flags[@]}" -- "$TAG" "${files[@]}"
