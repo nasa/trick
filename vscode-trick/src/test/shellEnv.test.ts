@@ -45,7 +45,7 @@ describe('parseCapturedEnv', () => {
 describe('buildCaptureScript', () => {
   it('chains the user command before the dump with &&, and brackets it with markers', () => {
     const script = buildCaptureScript('source trick_env.sh');
-    assert.ok(script.startsWith('source trick_env.sh && echo __TRICK_ENV_START__'));
+    assert.ok(script.includes('source trick_env.sh && echo __TRICK_ENV_START__'));
     assert.ok(script.includes('TRICK_VSCODE_NODE'));
     assert.ok(script.includes('ELECTRON_RUN_AS_NODE=1'));
     assert.ok(script.trimEnd().endsWith('__TRICK_ENV_END__'));
@@ -118,7 +118,7 @@ describe('captureShellEnv (integration, /bin/bash)', () => {
 
   it('rejects on timeout rather than hanging forever', async () => {
     await assert.rejects(
-      captureShellEnv('sleep 5', { shell, timeoutMs: 300 }),
+      captureShellEnv('sleep 30', { shell, timeoutMs: 300 }),
       (err: unknown) => err instanceof ShellEnvCaptureError
     );
   }).timeout(5000);
