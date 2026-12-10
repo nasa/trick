@@ -33,8 +33,46 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.release.outputs.tag_name }}
         run: |
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
-          printf '\n\n' >> notes.md
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$RUNNER_TEMP/notes.md"
+          printf '\n\n' >> "$RUNNER_TEMP/notes.md"
           gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
-            -f tag_name="$TAG" --jq .body >> notes.md
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+            -f tag_name="$TAG" --jq .body >> "$RUNNER_TEMP/notes.md"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/notes.md"
+
+      - uses: actions/checkout@v7
+        if: ${{ !cancelled() && steps.release.outputs.release_created }}
+
+      # Bump url/sha256 in the Homebrew formula and open a PR. A maintainer then
+      # approves its held brew_tests run and adds the pr-pull label, which
+      # triggers publish_commit to upload the bottles and push the formula.
+      - name: Open Homebrew formula PR
+        if: ${{ !cancelled() && steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          url="https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/${TAG}.tar.gz"
+          sha256="$(curl -fsSL "$url" | sha256sum | cut -d' ' -f1)"
+          sed -i \
+            -e "s|^  url \".*\"$|  url \"${url}\"|" \
+            -e "s|^  sha256 \".*\"$|  sha256 \"${sha256}\"|" \
+            -e '/^  revision [0-9]*$/d' \
+            Formula/trick.rb
+          git --no-pager diff Formula/trick.rb
+
+          branch="brew-${TAG}"
+          title="chore: bump Homebrew formula to ${TAG}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "$title"
+          git push origin "$branch"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base master --head "$branch" --title "$title" --body "$(cat <<BODY
+          Updates \`Formula/trick.rb\` to the ${TAG} source tarball.
+
+          To publish the bottles:
+          1. Click **Approve and run workflows** so \`brew_tests\` builds and tests the bottles.
+          2. When it passes, add the \`pr-pull\` label. \`publish_commit\` uploads the bottles to the ${TAG} release and pushes the formula to master.
+          BODY
+          )"
