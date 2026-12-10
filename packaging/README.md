@@ -23,49 +23,42 @@ built and published automatically by
    tag's source and uploads both to that release — no spec/debian edits,
    no local `rpmbuild`/`deb_build` steps required.
 
-Both the `.deb` and `.rpm` are signed in CI with a dedicated "Trick release"
-GPG key (not a maintainer's personal key), stored as **repo** secrets:
+Maintainer-only setup (generating the signing key, loading repo secrets)
+lives in `packaging/MAINTAINERS.md`, not here — this file is for anyone
+building, installing, or verifying the packages.
 
-- `TRICK_GPG_PRIVATE_KEY` — armored private key
-- `TRICK_GPG_PASSPHRASE` — its passphrase
-- `TRICK_GPG_KEY_ID` — the key's fingerprint or uid
+## Package signatures
 
-### Generating the key (one-time, do this yourself — don't paste key material into chat)
+Every `.deb` and `.rpm` attached to a release is signed with a GPG key
+dedicated to Trick releases (not a maintainer's personal key). This is a
+courtesy signature, not an enforced one: `rpm -i`/`dnf install`/`dpkg -i`/
+`apt install` on these files works exactly as normal, with no prompts and no
+dependency on GPG — verifying the signature is entirely optional and only
+matters if you want to confirm a package actually came from this project.
 
-```
-gpg --batch --full-generate-key <<EOF
-%no-protection
-Key-Type: RSA
-Key-Length: 4096
-Name-Real: Trick Release Signing Key
-Name-Email: trick-releases@nasa.gov   # or whatever address the team wants
-Expire-Date: 2y
-EOF
-```
-(Drop `%no-protection` and let it prompt if you want a passphrase on the key
-itself — recommended; that's `TRICK_GPG_PASSPHRASE`.)
+- Public key fingerprint: `520873439284AF901D2A5DDD2571A46C76A22651`
+- The public key itself is attached to every release as
+  `trick-release-public.asc`.
+
+### Verifying a download
 
 ```
-KEYID=$(gpg --list-secret-keys --with-colons | awk -F: '/^sec/{print $5; exit}')
-gpg --armor --export-secret-keys "$KEYID" | gh secret set TRICK_GPG_PRIVATE_KEY --repo nasa/trick
-gh secret set TRICK_GPG_PASSPHRASE --repo nasa/trick   # paste the passphrase when prompted
-gh secret set TRICK_GPG_KEY_ID --repo nasa/trick --body "$KEYID"
-```
-
-Before relying on a repo-only key: check whether NASA already maintains an
-agency-wide release-signing key that Trick should use instead of minting a
-new one — worth a quick check with release engineering/infosec rather than
-assuming a new key is needed.
-
-Each build also exports the public key and attaches it to the release
-(`trick-release-public.asc`) so users can verify before trusting the
-packages:
-```
+# Import the public key once (download trick-release-public.asc from
+# the release you're installing from, or any release -- it's the same key).
 gpg --import trick-release-public.asc
-rpm --import trick-release-public.asc        # for the rpm
-dpkg-sig --verify trick_X.Y.Z-1_amd64.deb    # dpkg-sig embeds the sig in the .deb
-rpm -K trick-X.Y.Z-1.x86_64.rpm              # checks the embedded rpm signature
+
+# rpm
+rpm --import trick-release-public.asc
+rpm -K trick-X.Y.Z-1.x86_64.rpm
+
+# deb (dpkg-sig embeds the signature in the .deb itself)
+dpkg-sig --verify trick_X.Y.Z-1_amd64.deb
 ```
+
+Before trusting a key you found bundled with the same release you're
+verifying, cross-check its fingerprint against the one published above (or
+another independent source, e.g. a public keyserver) — a release that was
+tampered with could just as easily ship a tampered key alongside it.
 
 ## Building locally (for testing changes to these files)
 
