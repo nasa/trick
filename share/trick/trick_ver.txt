@@ -1,1 +1,1 @@
-current_version = "25.1.2-beta" # x-release-please-version
+current_version = "25.2.0" # x-release-please-version
