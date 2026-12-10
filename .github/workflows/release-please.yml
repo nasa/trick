@@ -6,12 +6,114 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write # needed for gh workflow run to start vscode-trick-release.yml
 
 jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
       - uses: googleapis/release-please-action@v5
+        id: release
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      - name: Build and upload VS Code extension
+        if: ${{ steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: gh workflow run vscode-trick-release.yml --repo "$GITHUB_REPOSITORY" -f tag="$TAG"
+
+      - name: Build and upload .deb/.rpm packages
+        if: ${{ !cancelled() && steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: gh workflow run publish_packages.yml --repo "$GITHUB_REPOSITORY" -f tag="$TAG"
+
+      # Append GitHub's "What's Changed" / "New Contributors" list below
+      # release-please's curated changelog section.
+      - name: Append GitHub-generated release notes
+        if: ${{ !cancelled() && steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$RUNNER_TEMP/notes.md"
+          printf '\n\n' >> "$RUNNER_TEMP/notes.md"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+            -f tag_name="$TAG" --jq .body >> "$RUNNER_TEMP/notes.md"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/notes.md"
+
+      - uses: actions/checkout@v7
+        if: ${{ !cancelled() && steps.release.outputs.release_created }}
+
+      # Bump url/sha256 in the Homebrew formula and open a PR. A maintainer then
+      # approves its held brew_tests run and adds the pr-pull label, which
+      # triggers publish_commit to upload the bottles and push the formula.
+      - name: Open Homebrew formula PR
+        if: ${{ !cancelled() && steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          branch="brew-${TAG}"
+          title="chore: bump Homebrew formula to ${TAG}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --discard-changes -c "$branch" "$GITHUB_SHA"
+
+          url="https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/${TAG}.tar.gz"
+          sha256="$(curl -fsSL "$url" | sha256sum | cut -d' ' -f1)"
+          sed -i \
+            -e "s|^  url \".*\"$|  url \"${url}\"|" \
+            -e "s|^  sha256 \".*\"$|  sha256 \"${sha256}\"|" \
+            -e '/^  revision [0-9]*$/d' \
+            Formula/trick.rb
+          git --no-pager diff Formula/trick.rb
+          git commit -am "$title"
+          git push origin "$branch"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base master --head "$branch" --title "$title" --body "$(cat <<BODY
+          Updates \`Formula/trick.rb\` to the ${TAG} source tarball.
+
+          To publish the bottles:
+          1. Click **Approve and run workflows** so \`brew_tests\` builds and tests the bottles.
+          2. When it passes, add the \`pr-pull\` label. \`publish_commit\` uploads the bottles to the ${TAG} release and pushes the formula to master.
+          BODY
+          )"
+
+      # Move master to the next prerelease (X.Y.(Z+1)-beta) and drop any
+      # one-time release-as override. The next release PR replaces the -beta
+      # version with the real release version.
+      - name: Open prerelease version bump PR
+        if: ${{ !cancelled() && steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          next="$(awk -F. '{printf "%d.%d.%d-beta", $1, $2, $3 + 1}' <<<"${TAG#v}")"
+          branch="bump-${next}"
+          title="chore: bump version to ${next}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --discard-changes -c "$branch" "$GITHUB_SHA"
+
+          sed -i -E "s|^(current_version = \")[^\"]*(\")|\1${next}\2|" share/trick/trick_ver.txt
+          sed -i -E "s|(<version>)[^<]*(</version> <!-- x-release-please-version -->)|\1${next}\2|" trick_source/java/pom.xml
+          sed -i '/^ *"release-as": /d' release-please-config.json
+          jq empty release-please-config.json
+          git --no-pager diff
+
+          git commit -am "$title"
+          git push origin "$branch"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base master --head "$branch" --title "$title" --body "$(cat <<BODY
+          Moves master to the next prerelease after the ${TAG} release:
+          - \`share/trick/trick_ver.txt\` and \`trick_source/java/pom.xml\` set to \`${next}\`
+          - one-time \`release-as\` override removed from \`release-please-config.json\`, if it was set
+
+          Review the diff, click **Approve and run workflows**, then merge. The next release PR replaces the \`-beta\` version with the release version.
+          BODY
+          )"
