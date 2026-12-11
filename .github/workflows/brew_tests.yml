@@ -5,86 +5,77 @@ on:
     paths:
       - "Formula/**"
 
+permissions:
+  contents: read
+
 env:
-  REPO_OWNER: ${{ github.repository_owner }}
-  REPO_NAME: ${{ github.event.repository.name }}
-  PR_NUMBER: ${{ github.event.pull_request.number }}
+  FORMULA: ${{ github.repository }}/trick
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  HOMEBREW_NO_AUTO_UPDATE: "1"
 
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15]
+        os: [xcode-27, macos-26, macos-15]
     runs-on: ${{ matrix.os }}
-    permissions:
-      actions: read
-      checks: read
-      contents: read
-      pull-requests: read
 
     steps:
       # ── Setup ────────────────────────────────────────────────────────────────
 
       - name: Set up Homebrew
         id: set-up-homebrew
-        uses: Homebrew/actions/setup-homebrew@main
+        uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022 # 2026.11.30.1
 
       - name: Cache Homebrew Bundler RubyGems
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.set-up-homebrew.outputs.gems-path }}
           key: ${{ matrix.os }}-rubygems-${{ steps.set-up-homebrew.outputs.gems-hash }}
           restore-keys: ${{ matrix.os }}-rubygems-
 
-      - name: Compute shared paths
+      - name: Tap and check out the commit that triggered this build
         run: |
-          TAP_REF="${{ env.REPO_OWNER }}/${{ env.REPO_NAME }}"
-          TAP_DIR="$(brew --repository)/Library/Taps/${{ env.REPO_OWNER }}/homebrew-${{ env.REPO_NAME }}"
-          FORMULA="${TAP_REF}/${{ env.REPO_NAME }}"
-          echo "TAP_REF=${TAP_REF}" >> "$GITHUB_ENV"
-          echo "TAP_DIR=${TAP_DIR}" >> "$GITHUB_ENV"
-          echo "FORMULA=${FORMULA}" >> "$GITHUB_ENV"
-
-      - name: Tap and checkout PR branch
-        run: |
-          brew tap ${{ env.TAP_REF }} https://github.com/${{ env.TAP_REF }}
-          cd "$TAP_DIR"
-          git fetch origin "+refs/pull/${{ env.PR_NUMBER }}/head:refs/remotes/origin/pr-${{ env.PR_NUMBER }}"
-          git checkout -b "pr-${{ env.PR_NUMBER }}" "origin/pr-${{ env.PR_NUMBER }}"
+          brew tap "$GITHUB_REPOSITORY" "https://github.com/$GITHUB_REPOSITORY"
+          cd "$(brew --repository "$GITHUB_REPOSITORY")"
+          git fetch origin "$HEAD_SHA"
+          git checkout --detach "$HEAD_SHA"
+          brew trust --formula "$FORMULA"
 
       # ── Test ─────────────────────────────────────────────────────────────────
 
       - name: Install dependencies
-        run: brew install --only-dependencies --build-from-source ${{ env.FORMULA }}
+        run: brew install --only-dependencies --build-from-source "$FORMULA"
 
       - name: Install formula
-        run: brew install --build-bottle ${{ env.FORMULA }}
+        run: brew install --build-bottle "$FORMULA"
 
       - name: Run brew test
-        run: brew test ${{ env.FORMULA }}
+        run: brew test "$FORMULA"
 
       - name: Run brew audit
-        run: brew audit --formula --strict ${{ env.FORMULA }}
+        run: brew audit --formula --strict "$FORMULA"
 
       - name: Run brew style
-        run: brew style ${{ env.FORMULA }}
+        run: brew style "$FORMULA"
 
       # ── Build and upload bottles ──────────────────────────────────────────────
 
       - name: Build bottle
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          RELEASE_TAG="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)"
+          version="$(brew info --json=v2 "$FORMULA" | jq -er '.formulae[0].versions.stable')"
           brew bottle \
-            --json \
-            --root-url "https://github.com/${{ env.TAP_REF }}/releases/download/${RELEASE_TAG}" \
-            ${{ env.FORMULA }}
+            --json --no-rebuild \
+            --root-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$version" \
+            "$FORMULA"
 
       - name: Upload bottles as artifact
-        if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bottles_${{ matrix.os }}
+          # pr-pull selects by pattern, not run ID. Bind the two together.
+          name: bottles_${{ github.run_id }}_${{ matrix.os }}
           path: "*.bottle.*"
+          if-no-files-found: error
+          # Replace only this leg's CI artifact on a retry, never a release asset.
+          overwrite: ${{ github.run_attempt != '1' }}

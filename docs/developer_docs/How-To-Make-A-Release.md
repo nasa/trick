@@ -91,11 +91,40 @@ finish.
 
 The bot updates `url` and `sha256` in `Formula/trick.rb` for the new tarball.
 
-1. Click **Approve and run workflows** so `brew_tests` builds and tests the
-   bottles on macOS.
-2. When it passes, add the `pr-pull` label. `publish_commit` uploads the
-   bottles to the release, writes the bottle checksums into the formula, and
-   pushes it to `master`. The pull request is then marked merged.
+**For a bot PR already open during rollout, rebase last.** First merge the
+publisher workflow into `master`. Then land any recipe fixes from the bot PR
+through a separate reviewed PR; do not squash them into the version bump.
+Only after those changes are on `master`, rebase the single version-bump
+commit onto it. Use the **new head SHA** for the review, builds, and dispatch
+below. A change to `Formula/trick.rb` or `brew_tests.yml` after the bump's
+parent makes earlier build results ineligible.
+
+1. Review the bot's `brew-X.Y.Z` PR: it should change only the source URL and
+   checksum in `Formula/trick.rb` and remove any old `revision`. If held,
+   click **Approve and run workflows**. Wait for every job in **test and build
+   bottles** to pass for the commit you reviewed.
+2. **Do not merge the PR yet.** Open **Actions → publish bottles → Run
+   workflow**, select `master`, and enter the PR number and the full
+   40-character SHA of that reviewed commit. Labels do not publish bottles.
+3. The publisher checks the formula-only diff before letting `brew pr-pull`
+   apply the reviewed SHA and download artifacts from its successful CI run.
+   Homebrew writes the bottle block. The publisher attaches only missing
+   bottles to the existing `X.Y.Z` release (not whichever release is Latest).
+   It prints the checksum commit SHA and requests a normal squash merge.
+   If that commit is on the PR but the merge did not finish, **do not run the
+   publisher again**. Review the checksum commit. GitHub can hold checks for
+   [bot-updated PRs](https://docs.github.com/en/actions/concepts/security/github_token#when-github_token-triggers-workflow-runs)
+   for approval. If a bottle check is required on the checksum commit, approving
+   it rebuilds the bottles for CI; it does not replace the release assets.
+   Satisfy the normal merge requirements and squash-merge that commit. If the
+   `brew-X.Y.Z` branch remains afterward, delete it from the merged PR.
+
+If publication stops **before** the checksum commit, retry the dispatch with
+the same inputs. Identical already-uploaded assets are skipped; a conflicting
+digest stops publication without replacing the asset. Investigate a conflict
+rather than deleting the asset or rebuilding blindly. A moved PR, expired
+artifacts, or an outdated formula/build workflow requires a new review and a
+successful matching build; do not substitute artifacts from a different run.
 
 ### Prerelease bump pull request
 
@@ -114,7 +143,7 @@ version.
 
 - The tag has no `v` prefix (`X.Y.Z`).
 - The assets are attached: `.vsix`, `.deb`, `.rpm`, and the `.asc` signature
-  files. The macOS bottles arrive after the formula pull request is labeled.
+  files. The macOS bottles arrive after the maintainer dispatches **publish bottles**.
 
 ## If something is missing
 
@@ -131,5 +160,6 @@ Leave the replace option unchecked unless you mean to overwrite an asset that
 is already attached.
 
 For missing release notes sections, edit the release and click
-**Generate release notes**. For a missing formula or prerelease bump pull
-request, make the change by hand as described above.
+**Generate release notes**. For a missing prerelease bump PR, make the change
+by hand as described above. A hand-opened formula PR can run the Homebrew
+tests but is not eligible for the release bot's bottle publisher.

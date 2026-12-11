@@ -1,0 +1,28 @@
+name: test bottle publisher
+
+on:
+  pull_request:
+    paths:
+      - ".github/ruff-version"
+      - ".github/scripts/**"
+      - ".github/workflows/brew_tests.yml"
+      - ".github/workflows/publish_commit.yml"
+      - ".github/workflows/release-please.yml"
+      - ".github/workflows/test_bottle_publisher.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check release scripts with Ruff
+        run: |
+          ruff=(pipx run --python python3.14 --spec "ruff==$(cat .github/ruff-version)" ruff)
+          "${ruff[@]}" check .github/scripts
+          "${ruff[@]}" format --check .github/scripts
+      - run: python3.14 -B -m unittest discover -v -s .github/scripts -p 'test_publish_bottles.py'

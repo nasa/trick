@@ -1,0 +1,5 @@
+target-version = "py314"
+preview = true
+
+[lint]
+extend-select = ["I"]

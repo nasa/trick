@@ -49,9 +49,7 @@ jobs:
       - uses: actions/checkout@v7
         if: ${{ !cancelled() && steps.release.outputs.release_created }}
 
-      # Bump url/sha256 in the Homebrew formula and open a PR. A maintainer then
-      # approves its held brew_tests run and adds the pr-pull label, which
-      # triggers publish_commit to upload the bottles and push the formula.
+      # The bottle publisher only accepts this single-commit formula bump.
       - name: Open Homebrew formula PR
         if: ${{ !cancelled() && steps.release.outputs.release_created }}
         env:
@@ -80,7 +78,8 @@ jobs:
 
           To publish the bottles:
           1. Click **Approve and run workflows** so \`brew_tests\` builds and tests the bottles.
-          2. When it passes, add the \`pr-pull\` label. \`publish_commit\` uploads the bottles to the ${TAG} release and pushes the formula to master.
+          2. Review the formula change and confirm all macOS bottle builds passed for commit \`$(git rev-parse HEAD)\`.
+          3. From **Actions → publish bottles → Run workflow** on \`master\`, enter this PR's number and that full reviewed SHA. Do not merge this PR first.
           BODY
           )"
 
