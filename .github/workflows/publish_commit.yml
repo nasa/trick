@@ -1,7 +1,10 @@
 name: publish bottles
 
+# pull_request (not pull_request_target, which GitHub blocks by default in
+# public repos): same-repo PRs get the write permissions requested below and
+# the repo's secrets. Fork PRs only get a read-only token, so they're skipped.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - labeled
 
@@ -16,7 +19,9 @@ env:
 jobs:
   publish:
     # Flow: setup → find bottles from CI run → upload to release → merge formula → push → cleanup
-    if: contains(github.event.pull_request.labels.*.name, 'pr-pull')
+    if: >-
+      contains(github.event.pull_request.labels.*.name, 'pr-pull') &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-22.04
     permissions:
       actions: read
