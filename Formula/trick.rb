@@ -8,9 +8,9 @@ class Trick < Formula
   head "https://github.com/nasa/trick.git", branch: "master"
 
   bottle do
-    root_url "https://github.com/nasa/trick/releases/download/25.1.1"
-    sha256 cellar: :any, arm64_tahoe:   "40769056581800d9a3bbb8642513971cf02a46bb7818012d98ef2c93c4d2898f"
-    sha256 cellar: :any, arm64_sequoia: "ee0b3fb826156ab141e538b26b36f9a2e3146c4d8727ecf5bdc444d84883ad90"
+    root_url "https://github.com/nasa/trick/releases/download/25.2.0"
+    sha256 cellar: :any, arm64_tahoe:   "f448ae1ee7b2b6273d30a4909b66d0de287d054d02f1837d09967ae6de547afd"
+    sha256 cellar: :any, arm64_sequoia: "fa41b47bc7f0b828ca612946ce63fbd329fa173976c10bee1019737639fc1c75"
   end
 
   depends_on "maven" => :build
