@@ -1,9 +1,11 @@
+#include "trick/MemoryManager.hh"
+
+#include "MM_delete_var.hh"
+#include "MM_test.hh"
 
 #include <gtest/gtest.h>
-#include "trick/MemoryManager.hh"
-#include "MM_test.hh"
 #include <iostream>
-#include "MM_delete_var.hh"
+#include <type_traits>
 size_t CountMe::count = 0;
 
 /*
@@ -31,7 +33,8 @@ TEST_F(MM_delete_var_unittest, CXX_object_constructor_destructor) {
     // 2) whether a class's destructor is being called when delete_var is called.
     // ===========================================================================================
 
-    EXPECT_TRUE(std::is_pod<CountMe>::value == false);
+    static_assert(!std::is_trivially_default_constructible_v<CountMe>);
+    static_assert(!std::is_trivially_destructible_v<CountMe>);
 
     EXPECT_EQ(0, CountMe::count);
     CountMe* cm1_p = (CountMe*)memmgr->declare_var("CountMe cm1");
