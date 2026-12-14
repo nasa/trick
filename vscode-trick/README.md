@@ -117,6 +117,10 @@ Trick View, and Sim Control Panel).
   otherwise it offers a picker over every `RUN_*/*.py` under the sim, remembering the last
   one you ran. Offers to build first if the sim hasn't been built yet. The launched sim
   shows up automatically in the **Sims** view below.
+- **Trick: Debug Current Sim** (`F5`, or the 🪲 button next to Run): the same
+  sim/input-file resolution as Run, but launches the executable under the C/C++
+  extension's debugger instead, with breakpoints, stepping, etc. already attached from
+  the first click — no `launch.json` to write by hand. Requires `ms-vscode.cpptools`.
 - **Trick activity bar icon**, with three panes:
   - **Commands** lists every `Trick:` command for one-click access, without opening the
     Command Palette. Its top row shows `TRICK_HOME` — hover it for the resolved path and
@@ -240,6 +244,17 @@ the Command Palette for any of them.
   hasn't been built. Bound to `Ctrl+F5` (`Cmd+F5` on macOS) while a file inside a sim is
   focused; outside a sim, that shortcut falls back to VS Code's normal "Run Without
   Debugging" behavior.
+- **Trick: Debug Current Sim** — same sim/executable/input-file resolution as **Trick:
+  Run Current Sim** above, but starts the executable under the C/C++ extension's
+  debugger (`cppdbg`) instead of a plain task, so breakpoints set in your model code are
+  already attached — no `launch.json` to hand-write with the executable's path, args, and
+  environment. Uses `gdb` on Linux and `lldb` on macOS, matching the debugger Trick's own
+  crash handler picks (see the main repo's `AGENTS.md`); `lldb` here goes through
+  `lldb-mi`, which isn't bundled with Xcode's own `lldb` and may need installing
+  separately (e.g. via the LLVM Homebrew formula). Bound to `F5` while a file inside a
+  sim is focused and no debug session is already running; mid-session, `F5` falls back
+  to VS Code's normal "Continue" behavior instead of relaunching. Requires
+  `ms-vscode.cpptools`.
 
 ## Installing
 

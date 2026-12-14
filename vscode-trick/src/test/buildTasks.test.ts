@@ -59,6 +59,7 @@ const {
   buildTrickEnv,
   buildTrickRunEnv,
   createTrickBuildTask,
+  createTrickDebugConfig,
   createTrickRunTask,
   findSimExecutable,
   inputFileForActiveFile,
@@ -146,6 +147,59 @@ describe('buildTasks', () => {
       });
       assert.strictEqual(task.problemMatchers, undefined);
       assert.strictEqual(task.group, undefined);
+    });
+  });
+
+  describe('createTrickDebugConfig', () => {
+    const originalPlatform = process.platform;
+    afterEach(() => {
+      Object.defineProperty(process, 'platform', { value: originalPlatform });
+    });
+
+    it('builds a cppdbg launch config pointing at the executable and input file, with gdb on Linux', () => {
+      Object.defineProperty(process, 'platform', { value: 'linux' });
+      const config = createTrickDebugConfig(
+        '/ws/trick_sims/SIM_robot',
+        'S_main_Linux_13.3_x86_64.exe',
+        'RUN_test/input.py',
+        '/opt/trick'
+      );
+
+      assert.strictEqual(config.type, 'cppdbg');
+      assert.strictEqual(config.request, 'launch');
+      assert.strictEqual(config.program, '/ws/trick_sims/SIM_robot/S_main_Linux_13.3_x86_64.exe');
+      assert.deepStrictEqual(config.args, ['RUN_test/input.py']);
+      assert.strictEqual(config.cwd, '/ws/trick_sims/SIM_robot');
+      assert.strictEqual(config.MIMode, 'gdb');
+      assert.ok(Array.isArray(config.setupCommands) && config.setupCommands.length > 0);
+      assert.ok(
+        config.environment.some(
+          (e: { name: string; value: string }) => e.name === 'TRICK_HOME' && e.value === '/opt/trick'
+        )
+      );
+    });
+
+    it('uses lldb and skips gdb-only setupCommands on macOS', () => {
+      Object.defineProperty(process, 'platform', { value: 'darwin' });
+      const config = createTrickDebugConfig(
+        '/ws/trick_sims/SIM_robot',
+        'S_main_Darwin_arm64.exe',
+        'RUN_test/input.py',
+        '/opt/trick'
+      );
+
+      assert.strictEqual(config.MIMode, 'lldb');
+      assert.strictEqual(config.setupCommands, undefined);
+    });
+
+    it('leaves environment undefined when TRICK_HOME could not be resolved', () => {
+      const config = createTrickDebugConfig(
+        '/ws/trick_sims/SIM_robot',
+        'S_main_Linux_13.3_x86_64.exe',
+        'RUN_test/input.py',
+        undefined
+      );
+      assert.strictEqual(config.environment, undefined);
     });
   });
 

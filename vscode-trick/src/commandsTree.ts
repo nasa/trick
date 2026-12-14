@@ -65,6 +65,8 @@ const COMMAND_DESCRIPTIONS: Record<string, string> = {
     'Runs trick-CP for the sim containing the active file, reporting errors/warnings in the Problems panel. Bound to Ctrl+Shift+B (Cmd+Shift+B on macOS) while a file inside a sim is focused.',
   'trick.runCurrentSim':
     "Launches the built executable for the sim containing the active file, with a chosen RUN_*/*.py input file - offering to build first if it hasn't been built yet. Bound to Ctrl+F5 (Cmd+F5 on macOS) while a file inside a sim is focused.",
+  'trick.debugCurrentSim':
+    "Same sim/input-file resolution as Run Current Sim, but launches the executable under the C/C++ extension's debugger (cppdbg) instead of a plain task - requires ms-vscode.cpptools to be installed. Bound to F5 while a file inside a sim is focused and no debug session is already running.",
   'trick.sims.connectManual':
     "Connects to a variable server directly, for sims discovery can't see (multicast blocked, or a different host). Also available as the + button in the Sims and Connected views.",
   'trick.sims.watchFromEditor':

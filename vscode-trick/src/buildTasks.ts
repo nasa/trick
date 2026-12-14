@@ -224,6 +224,42 @@ export function createTrickRunTask(
   return task;
 }
 
+// A launch (not attach) config for the "cppdbg" debugger type contributed by
+// ms-vscode.cpptools - already the assumed IntelliSense provider elsewhere in
+// this extension (see cpptoolsProvider.ts), so no second debugger extension
+// needs to be installed just to click the debug button. This mirrors the
+// gdb-on-Linux/lldb-on-macOS split Trick's own crash handler already makes
+// (Executive_signal_handler.cpp, documented in AGENTS.md's Debugging section)
+// rather than hardcoding gdb - though unlike that handler, cppdbg's lldb
+// backend talks to gdb's MI protocol via `lldb-mi`, which isn't bundled with
+// Xcode's own lldb and may need to be installed separately (e.g. via the
+// LLVM Homebrew formula) for this to actually launch on macOS.
+export function createTrickDebugConfig(
+  simRoot: string,
+  executable: string,
+  inputFile: string,
+  trickHome: string | undefined
+): vscode.DebugConfiguration {
+  const env = buildTrickRunEnv(trickHome, process.env.PATH);
+  const MIMode = process.platform === 'darwin' ? 'lldb' : 'gdb';
+  return {
+    type: 'cppdbg',
+    name: `Debug ${path.basename(simRoot)} (${inputFile})`,
+    request: 'launch',
+    program: path.join(simRoot, executable),
+    args: [inputFile],
+    cwd: simRoot,
+    // cppdbg wants environment as an array of {name, value} pairs, not a
+    // plain object like ShellExecutionOptions.env above.
+    environment: env ? Object.entries(env).map(([name, value]) => ({ name, value })) : undefined,
+    externalConsole: false,
+    MIMode,
+    ...(MIMode === 'gdb'
+      ? { setupCommands: [{ description: 'Enable pretty-printing for gdb', text: '-enable-pretty-printing', ignoreFailures: true }] }
+      : {}),
+  };
+}
+
 export class TrickTaskProvider implements vscode.TaskProvider {
   constructor(private readonly simConfigs: SimConfigProvider) {}
 

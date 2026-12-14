@@ -11,6 +11,7 @@ import {
   TRICK_TASK_TYPE,
   TrickTaskProvider,
   createTrickBuildTask,
+  createTrickDebugConfig,
   createTrickRunTask,
   findSimExecutable,
   inputFileForActiveFile,
@@ -20,6 +21,72 @@ import { SimDiscovery } from './simDiscovery';
 import { ConnectedSimsTreeProvider, TrickSimsTreeProvider, registerSimCommands } from './simTree';
 import { ShellEnvCaptureError, captureShellEnv, diffEnv } from './shellEnv';
 import { TrickCommandsTreeProvider } from './commandsTree';
+
+// Shared by Build/Run/Debug Current Sim: the active editor's owning sim root
+// and workspace folder, with the usual "no editor"/"not in a sim"/"no
+// workspace folder" guards each of those commands otherwise duplicated.
+interface CurrentSimTarget {
+  simRoot: string;
+  folder: vscode.WorkspaceFolder;
+  activeFsPath: string;
+}
+
+function resolveCurrentSimTarget(simConfigs: SimConfigProvider): CurrentSimTarget | undefined {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    vscode.window.showWarningMessage('Open a file inside a Trick sim directory first.');
+    return undefined;
+  }
+  const simRoot = simConfigs.findSimRoot(editor.document.uri.fsPath);
+  if (!simRoot) {
+    vscode.window.showWarningMessage('No S_define found in any parent directory of the active file.');
+    return undefined;
+  }
+  const folder = vscode.workspace.getWorkspaceFolder(editor.document.uri) ?? vscode.workspace.workspaceFolders?.[0];
+  if (!folder) {
+    vscode.window.showWarningMessage('No workspace folder open.');
+    return undefined;
+  }
+  return { simRoot, folder, activeFsPath: editor.document.uri.fsPath };
+}
+
+// Shared by Run/Debug Current Sim: if the active file is itself a RUN_*/*.py,
+// use it directly (no picker - see inputFileForActiveFile); otherwise fall
+// back to a picker across every RUN_*/*.py found anywhere under the sim,
+// remembering the last choice per sim root across both commands (so running
+// via one and then debugging via the other still defaults to the same input
+// file). Returns undefined if there's nothing to run or the user cancels.
+async function resolveInputFile(
+  context: vscode.ExtensionContext,
+  simRoot: string,
+  activeFsPath: string
+): Promise<string | undefined> {
+  const lastRunKey = `trick.run.lastInput.${simRoot}`;
+  let inputFile = inputFileForActiveFile(simRoot, activeFsPath);
+  if (!inputFile) {
+    const candidates = listInputFiles(simRoot);
+    if (candidates.length === 0) {
+      vscode.window.showWarningMessage(`No RUN_*/*.py input files found under ${path.basename(simRoot)}.`);
+      return undefined;
+    }
+    if (candidates.length === 1) {
+      [inputFile] = candidates;
+    } else {
+      const lastRun = context.workspaceState.get<string>(lastRunKey);
+      const items = candidates
+        .slice()
+        .sort((a, b) => (a === lastRun ? -1 : b === lastRun ? 1 : a.localeCompare(b)))
+        .map((file) => ({ label: file, description: file === lastRun ? 'last run' : undefined }));
+      const picked = await vscode.window.showQuickPick(items, { placeHolder: 'Choose an input file to run' });
+      if (!picked) {
+        return undefined;
+      }
+      inputFile = picked.label;
+    }
+  }
+  void context.workspaceState.update(lastRunKey, inputFile);
+  return inputFile;
+}
 
 // Finds the sim's built executable, or - if it hasn't been built yet - offers
 // to build it first and only proceeds to run if that build succeeds.
@@ -519,22 +586,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   context.subscriptions.push(
     vscode.commands.registerCommand('trick.buildCurrentSim', async () => {
-      const editor = vscode.window.activeTextEditor;
-      if (!editor) {
-        vscode.window.showWarningMessage('Open a file inside a Trick sim directory first.');
+      const target = resolveCurrentSimTarget(simConfigs);
+      if (!target) {
         return;
       }
-      const simRoot = simConfigs.findSimRoot(editor.document.uri.fsPath);
-      if (!simRoot) {
-        vscode.window.showWarningMessage('No S_define found in any parent directory of the active file.');
-        return;
-      }
-      const folder =
-        vscode.workspace.getWorkspaceFolder(editor.document.uri) ?? vscode.workspace.workspaceFolders?.[0];
-      if (!folder) {
-        vscode.window.showWarningMessage('No workspace folder open.');
-        return;
-      }
+      const { simRoot, folder } = target;
       const task = createTrickBuildTask(folder, simRoot, simConfigs.resolveTrickHome(simRoot));
       await vscode.tasks.executeTask(task);
     })
@@ -542,47 +598,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   context.subscriptions.push(
     vscode.commands.registerCommand('trick.runCurrentSim', async () => {
-      const editor = vscode.window.activeTextEditor;
-      if (!editor) {
-        vscode.window.showWarningMessage('Open a file inside a Trick sim directory first.');
+      const target = resolveCurrentSimTarget(simConfigs);
+      if (!target) {
         return;
       }
-      const simRoot = simConfigs.findSimRoot(editor.document.uri.fsPath);
-      if (!simRoot) {
-        vscode.window.showWarningMessage('No S_define found in any parent directory of the active file.');
-        return;
-      }
-      const folder =
-        vscode.workspace.getWorkspaceFolder(editor.document.uri) ?? vscode.workspace.workspaceFolders?.[0];
-      if (!folder) {
-        vscode.window.showWarningMessage('No workspace folder open.');
-        return;
-      }
+      const { simRoot, folder, activeFsPath } = target;
 
-      const lastRunKey = `trick.run.lastInput.${simRoot}`;
-      let inputFile = inputFileForActiveFile(simRoot, editor.document.uri.fsPath);
+      const inputFile = await resolveInputFile(context, simRoot, activeFsPath);
       if (!inputFile) {
-        const candidates = listInputFiles(simRoot);
-        if (candidates.length === 0) {
-          vscode.window.showWarningMessage(`No RUN_*/*.py input files found under ${path.basename(simRoot)}.`);
-          return;
-        }
-        if (candidates.length === 1) {
-          [inputFile] = candidates;
-        } else {
-          const lastRun = context.workspaceState.get<string>(lastRunKey);
-          const items = candidates
-            .slice()
-            .sort((a, b) => (a === lastRun ? -1 : b === lastRun ? 1 : a.localeCompare(b)))
-            .map((file) => ({ label: file, description: file === lastRun ? 'last run' : undefined }));
-          const picked = await vscode.window.showQuickPick(items, { placeHolder: 'Choose an input file to run' });
-          if (!picked) {
-            return;
-          }
-          inputFile = picked.label;
-        }
+        return;
       }
-      void context.workspaceState.update(lastRunKey, inputFile);
 
       const trickHome = simConfigs.resolveTrickHome(simRoot);
       const executable = await findBuiltExecutableOrOfferBuild(simRoot, folder, trickHome);
@@ -592,6 +617,35 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
       const task = createTrickRunTask(folder, simRoot, executable, inputFile, trickHome);
       await vscode.tasks.executeTask(task);
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('trick.debugCurrentSim', async () => {
+      const target = resolveCurrentSimTarget(simConfigs);
+      if (!target) {
+        return;
+      }
+      const { simRoot, folder, activeFsPath } = target;
+
+      const inputFile = await resolveInputFile(context, simRoot, activeFsPath);
+      if (!inputFile) {
+        return;
+      }
+
+      const trickHome = simConfigs.resolveTrickHome(simRoot);
+      const executable = await findBuiltExecutableOrOfferBuild(simRoot, folder, trickHome);
+      if (!executable) {
+        return;
+      }
+
+      const debugConfig = createTrickDebugConfig(simRoot, executable, inputFile, trickHome);
+      const started = await vscode.debug.startDebugging(folder, debugConfig);
+      if (!started) {
+        vscode.window.showErrorMessage(
+          'Could not start the debugger. Make sure the C/C++ extension (ms-vscode.cpptools) is installed.'
+        );
+      }
     })
   );
 }

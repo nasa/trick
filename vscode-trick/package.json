@@ -137,6 +137,11 @@
         "icon": "$(play)"
       },
       {
+        "command": "trick.debugCurrentSim",
+        "title": "Trick: Debug Current Sim",
+        "icon": "$(debug-alt)"
+      },
+      {
         "command": "trick.commands.refreshView",
         "title": "Refresh",
         "icon": "$(refresh)"
@@ -257,11 +262,21 @@
           "command": "trick.runCurrentSim",
           "when": "trick.inSimRoot",
           "group": "9_trick"
+        },
+        {
+          "command": "trick.debugCurrentSim",
+          "when": "trick.inSimRoot",
+          "group": "9_trick"
         }
       ],
       "editor/title": [
         {
           "command": "trick.runCurrentSim",
+          "when": "trick.inSimRoot && resourceLangId == python && resourcePath =~ /\\/RUN_[^/]+\\/[^/]+\\.py$/",
+          "group": "navigation"
+        },
+        {
+          "command": "trick.debugCurrentSim",
           "when": "trick.inSimRoot && resourceLangId == python && resourcePath =~ /\\/RUN_[^/]+\\/[^/]+\\.py$/",
           "group": "navigation"
         }
@@ -279,6 +294,12 @@
         "key": "ctrl+f5",
         "mac": "cmd+f5",
         "when": "trick.inSimRoot"
+      },
+      {
+        "command": "trick.debugCurrentSim",
+        "key": "f5",
+        "mac": "f5",
+        "when": "trick.inSimRoot && !inDebugMode"
       }
     ],
     "taskDefinitions": [
