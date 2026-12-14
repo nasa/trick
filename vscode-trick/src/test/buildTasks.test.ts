@@ -200,6 +200,19 @@ describe('buildTasks', () => {
       assert.deepStrictEqual(listInputFiles(simRoot), []);
     });
 
+    it('listInputFiles finds RUN_*/*.py nested under non-RUN_ subdirectories (e.g. studies/SET_*)', () => {
+      const studyRunDir = path.join(simRoot, 'studies', 'SET_regression_tests', 'RUN_tam');
+      fs.mkdirSync(studyRunDir, { recursive: true });
+      fs.writeFileSync(path.join(studyRunDir, 'input.py'), '');
+      fs.mkdirSync(path.join(simRoot, 'RUN_test'));
+      fs.writeFileSync(path.join(simRoot, 'RUN_test', 'input.py'), '');
+
+      assert.deepStrictEqual(listInputFiles(simRoot), [
+        'RUN_test/input.py',
+        'studies/SET_regression_tests/RUN_tam/input.py',
+      ]);
+    });
+
     it('inputFileForActiveFile matches a file inside a RUN_ directory', () => {
       const fsPath = path.join(simRoot, 'RUN_test', 'input.py');
       assert.strictEqual(inputFileForActiveFile(simRoot, fsPath), 'RUN_test/input.py');
@@ -213,6 +226,14 @@ describe('buildTasks', () => {
       assert.strictEqual(
         inputFileForActiveFile(simRoot, path.join(simRoot, 'RUN_test', 'sub', 'input.py')),
         undefined
+      );
+    });
+
+    it('inputFileForActiveFile matches a RUN_ directory nested under studies/SET_*', () => {
+      const fsPath = path.join(simRoot, 'studies', 'SET_regression_tests', 'RUN_tam', 'input.py');
+      assert.strictEqual(
+        inputFileForActiveFile(simRoot, fsPath),
+        'studies/SET_regression_tests/RUN_tam/input.py'
       );
     });
   });
