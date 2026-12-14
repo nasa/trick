@@ -312,6 +312,14 @@ namespace Trick {
         bool localhost_as_remote;                       /**< \n trick_units(--) */
 
         /**
+         * Indicates whether a slave verifies that each connection to its run-dispatch port comes from the
+         * address of the master it registered with, rejecting connections from any other address.
+         * Defaults to true. Disable only if the master reaches the slaves from a different
+         * network interface than the one the slaves use to reach the master.
+         */
+        bool verify_master_addr; /**< \n trick_units(--) */
+
+        /**
          * Indicates how much automation should be employed in forming the commands used to dispatch slaves.
          * - A value of <code>true</code> indicates that Trick should form only the core of the command, which consists of
          * S_main executable with the proper slave-specific arguments. #custom_pre_text and #custom_post_text will then be
@@ -391,6 +399,11 @@ namespace Trick {
 
         /** Port on which the master is listening. This value is unspecified for the master. */
         unsigned int master_port;                       /**< \n trick_units(--) */
+
+        /** Address of the master, recorded by slave_init when the slave first connects.
+            Connections to the slave's listen_device from any other address are rejected.
+            This value is zero for the master. */
+        struct in_addr master_addr; /**< ** */
 
         /** Unique identifier. This value is zero for the master. */
         unsigned int slave_id;                          /**< \n trick_units(--) */
@@ -504,6 +517,16 @@ namespace Trick {
          * Gets #localhost_as_remote.
          */
         bool get_localhost_as_remote();
+
+        /**
+         * Sets #verify_master_addr.
+         */
+        void set_verify_master_addr(bool verify_master_addr);
+
+        /**
+         * Gets #verify_master_addr.
+         */
+        bool get_verify_master_addr();
 
         /**
          * Sets #custom_slave_dispatch.

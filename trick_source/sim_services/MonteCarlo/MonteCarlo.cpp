@@ -27,6 +27,8 @@ Trick::MonteCarlo::MonteCarlo() :
 
     memset(&listen_device, 0, sizeof(TCDevice)) ;
     memset(&connection_device, 0, sizeof(TCDevice)) ;
+    memset(&master_addr, 0, sizeof(master_addr));
+    verify_master_addr = true;
 
     listen_device.port = 0;
     connection_device.port = 0;

@@ -186,7 +186,8 @@ If you're curious about the last time, we are calling the `add_slave` function o
 1. Each slave will work in parallel with other slaves, greatly reducing the computation time of a Monte Carlo.
 1. The faster a machine is, the more work it can do.
 1. If a slave dies, the master will redistribute the missing work.
-1. Communication between the master and slaves is done via sockets.
+1. Communication between the master and slaves is done via sockets. Monte Carlo assumes a trusted network: the master dispatches input file text that each slave executes, and nothing on this channel is encrypted.
+1. A slave only accepts run dispatches from the address of the master it registered with and drops connections from any other address. If the master reaches the slaves through a different network interface than the one the slaves use to reach the master, disable this check with `trick.mc_set_verify_master_addr(False)`.
 1. Monte Carlo slaves are CPU hogs. They do not play nice with the users of other machines.
 1. Monte Carlo always runs distributed. If no slave is manually added, a single slave on `localhost` is created.
 1. Slaves can be created in **monte\_master\_pre** and **monte\_master\_post** jobs.
@@ -235,6 +236,7 @@ trick.mc_function_name(function_parameter, "function_parameter2", . . .)
 | mc\_get\_slave\_id					| Returns an unsigned integer indicating the unique identifier assigned to the slave.																												|
 | mc\_get\_timeout						| Returns a double indicating the number of seconds the master should wait for a run to complete.																									|
 | mc\_get\_user\_cmd\_string			| Returns a string containing the options that are passed to the remote shell when spawning new slaves.																								|
+| mc\_get\_verify\_master\_addr		| Returns a boolean integer indicating if slaves reject dispatch connections that do not come from the master's address. Defaults to true.											|
 | mc\_get\_verbosity					| Returns an integer indicating the level of verbosity. <br> 0 = No Messages <br> 1 = Error Messages <br> 2 = Error and Informational Messages <br> 3 = Error, Informational, and Warning Messages	|
 | mc\_read								| Gets the connection device and reads the incoming string into a user specified buffer.																											|
 | mc\_set\_current\_run					| Sets the current run being processed.																																								|
@@ -248,6 +250,7 @@ trick.mc_function_name(function_parameter, "function_parameter2", . . .)
 | mc\_set\_num\_runs					| Sets the number of runs to do.																																									|
 | mc\_set\_timeout						| Sets the number of seconds the master should wait for a run to complete.																															|
 | mc\_set\_user\_cmd\_string			| Sets the string containing the options that are passed to the remote shell when spawning new slaves.																								|
+| mc\_set\_verify\_master\_addr		| Sets the boolean integer indicating if slaves reject dispatch connections that do not come from the master's address. Defaults to true.												|
 | mc\_set\_verbosity					| Sets an integer indicating the level of verbosity. <br> 0 = No Messages <br> 1 = Error Messages <br> 2 = Error and Informational Messages <br> 3 = Error, Informational, and Warning Messages		|
 | mc\_start\_slave						| Starts the specified slave.																																										|
 | mc\_stop\_slave						| Stops the specified slave.																																										|

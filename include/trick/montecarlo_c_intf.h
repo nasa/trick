@@ -55,6 +55,18 @@ int mc_get_localhost_as_remote(void);
 
 /**
  * @relates Trick::MonteCarlo
+ * @copydoc set_verify_master_addr
+ */
+void mc_set_verify_master_addr(int verify_master_addr);
+
+/**
+ * @relates Trick::MonteCarlo
+ * @copydoc get_verify_master_addr
+ */
+int mc_get_verify_master_addr(void);
+
+/**
+ * @relates Trick::MonteCarlo
  * @copydoc set_custom_slave_dispatch
  */
 void mc_set_custom_slave_dispatch(int custom_slave_dispatch);
