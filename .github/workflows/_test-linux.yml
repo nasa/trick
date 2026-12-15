@@ -130,9 +130,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
       # Reuse previously downloaded Maven plugins and dependencies so the Java
-      # build rarely needs to contact Maven Central. The cache is saved after
-      # the build even if it fails (see below), so whatever was downloaded is
-      # available to the next run.
+      # build rarely needs to contact Maven Central. The cache is saved after a
+      # successful build (see below). A cache entry cannot be replaced once
+      # saved; a new one is only created when pom.xml changes (new key). So
+      # saving after a failed build would pin an incomplete entry until then.
       - name: Restore Maven repository
         id: maven-cache
         uses: actions/cache/restore@v4
@@ -154,7 +155,7 @@ jobs:
         run: make
       - name: Save Maven repository
         uses: actions/cache/save@v4
-        if: always() && steps.maven-cache.outputs.cache-hit != 'true'
+        if: success() && steps.maven-cache.outputs.cache-hit != 'true'
         with:
           path: ~/.m2/repository
           key: ${{ steps.maven-cache.outputs.cache-primary-key }}

@@ -16,22 +16,26 @@ MVN_FLAGS = -Dcmake=false -DskipTests \
             -Daether.connector.http.retryHandler.count=5 \
             -Daether.connector.http.retryHandler.serviceUnavailable=429,500,502,503,504
 
-# A single bad download aborts Maven, so retry the whole invocation.
+# A single bad download aborts Maven, so retry the whole invocation. Maven
+# Central rate-limits shared CI runner IPs (HTTP 429), and the limit persists
+# for a while, so wait longer before each retry: 30s, 60s, 120s.
 # Maven caches a failed artifact lookup (.lastUpdated) and will not re-check
 # it for 24h, so retries pass -U to force a fresh check.
-MVN_ATTEMPTS = 3
+MVN_ATTEMPTS = 4
+MVN_RETRY_WAIT = 30
 
 all:
 	@echo "[32mBuilding java application...[0m"
 	@n=1; \
+	wait=${MVN_RETRY_WAIT}; \
 	UPDATE_FLAG=""; \
 	until ${MVN} package -q $$UPDATE_FLAG ${MVN_FLAGS}; do \
 	    if [ $$n -ge ${MVN_ATTEMPTS} ]; then \
 	        echo "[31mmaven failed after $$n attempts[0m"; exit 1; \
 	    fi; \
-	    echo "[33mmaven attempt $$n failed, retrying with -U...[0m"; \
+	    echo "[33mmaven attempt $$n failed, retrying with -U in $$wait s...[0m"; \
 	    UPDATE_FLAG="-U"; \
-	    n=$$((n+1)); sleep 15; \
+	    n=$$((n+1)); sleep $$wait; wait=$$((wait*2)); \
 	done
 
 javadoc:

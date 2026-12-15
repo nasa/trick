@@ -182,7 +182,7 @@ jobs:
 
       - name: Save Maven repository
         uses: actions/cache/save@v4
-        if: always() && steps.maven-cache.outputs.cache-hit != 'true'
+        if: success() && steps.maven-cache.outputs.cache-hit != 'true'
         with:
           path: ~/.m2/repository
           key: ${{ steps.maven-cache.outputs.cache-primary-key }}
