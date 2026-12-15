@@ -134,11 +134,14 @@ jobs:
       # successful build (see below). A cache entry cannot be replaced once
       # saved; a new one is only created when pom.xml changes (new key). So
       # saving after a failed build would pin an incomplete entry until then.
+      # These jobs run in containers as root. Java resolves the home directory
+      # from /etc/passwd (/root), not from $HOME (/github/home), so the path
+      # must be spelled out rather than using ~.
       - name: Restore Maven repository
         id: maven-cache
         uses: actions/cache/restore@v4
         with:
-          path: ~/.m2/repository
+          path: /root/.m2/repository
           key: maven-${{ matrix.cfg.os }}-${{ matrix.cfg.tag }}-${{ hashFiles('trick_source/java/pom.xml') }}
           restore-keys: |
             maven-${{ matrix.cfg.os }}-${{ matrix.cfg.tag }}-
@@ -157,7 +160,7 @@ jobs:
         uses: actions/cache/save@v4
         if: success() && steps.maven-cache.outputs.cache-hit != 'true'
         with:
-          path: ~/.m2/repository
+          path: /root/.m2/repository
           key: ${{ steps.maven-cache.outputs.cache-primary-key }}
       - name: Compare CMake and Make builds
         run: |
