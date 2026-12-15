@@ -129,6 +129,18 @@ jobs:
           ${{ matrix.arch_deps }}
       - name: Checkout repository
         uses: actions/checkout@v7
+      # Reuse previously downloaded Maven plugins and dependencies so the Java
+      # build rarely needs to contact Maven Central. The cache is saved after
+      # the build even if it fails (see below), so whatever was downloaded is
+      # available to the next run.
+      - name: Restore Maven repository
+        id: maven-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ matrix.cfg.os }}-${{ matrix.cfg.tag }}-${{ hashFiles('trick_source/java/pom.xml') }}
+          restore-keys: |
+            maven-${{ matrix.cfg.os }}-${{ matrix.cfg.tag }}-
       - name: Configure Trick
         run: |
           echo "MAKEFLAGS=-j$(nproc)" >> "$GITHUB_ENV"
@@ -140,6 +152,12 @@ jobs:
         run: cmake --workflow --preset parity
       - name: Build Trick
         run: make
+      - name: Save Maven repository
+        uses: actions/cache/save@v4
+        if: always() && steps.maven-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}
       - name: Compare CMake and Make builds
         run: |
           bash tools/build-parity.sh check-cmake "$(ls -d lib64 lib 2>/dev/null | head -n 1)" out/build/parity out/parity-check

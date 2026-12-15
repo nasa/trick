@@ -17,6 +17,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+      - name: Restore Maven repository
+        id: maven-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-macos-${{ hashFiles('trick_source/java/pom.xml') }}
+          restore-keys: maven-macos-
       # Install googletest version 1.17.0 — the latest stable release as of 6/6/25
       # Note: Need to periodically update googletest version to ensure tests can run
       # against the latest.
@@ -45,6 +52,12 @@ jobs:
         run: |
           ./configure
           make
+      - name: Save Maven repository
+        uses: actions/cache/save@v4
+        if: always() && steps.maven-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}
       - name: Compare CMake and Make builds
         run: |
           bash tools/build-parity.sh check-cmake "$(ls -d lib64 lib 2>/dev/null | head -n 1)" out/build/parity out/parity-check
