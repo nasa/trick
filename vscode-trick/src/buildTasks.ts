@@ -234,6 +234,20 @@ export function createTrickRunTask(
 // backend talks to gdb's MI protocol via `lldb-mi`, which isn't bundled with
 // Xcode's own lldb and may need to be installed separately (e.g. via the
 // LLVM Homebrew formula) for this to actually launch on macOS.
+// Bash exports shell functions as env vars named BASH_FUNC_<name>%% (the
+// Shellshock-era convention), whose *value* is the function's literal source
+// text - e.g. conda/miniconda's shell hook exports a `which` wrapper whose
+// body contains the literal substring `${which_declare}`. ShellExecution
+// (createTrickRunTask) hands its env straight to the OS, which doesn't care
+// what's in a string value - but VS Code's debug config resolver scans every
+// string in a launch config for `${...}` references to substitute
+// (`${workspaceFolder}` and friends) before handing it to cppdbg, and throws
+// "Invalid variable reference" on that literal `${which_declare}` text with
+// no idea it was never meant as one. Harmless (the sim still launches) but
+// worth not passing through at all, since the sim process has no use for an
+// exported bash function anyway.
+const BASH_EXPORTED_FUNCTION_RE = /^BASH_FUNC_.*%%$/;
+
 export function createTrickDebugConfig(
   simRoot: string,
   executable: string,
@@ -251,7 +265,11 @@ export function createTrickDebugConfig(
     cwd: simRoot,
     // cppdbg wants environment as an array of {name, value} pairs, not a
     // plain object like ShellExecutionOptions.env above.
-    environment: env ? Object.entries(env).map(([name, value]) => ({ name, value })) : undefined,
+    environment: env
+      ? Object.entries(env)
+          .filter(([name]) => !BASH_EXPORTED_FUNCTION_RE.test(name))
+          .map(([name, value]) => ({ name, value }))
+      : undefined,
     externalConsole: false,
     MIMode,
     ...(MIMode === 'gdb'

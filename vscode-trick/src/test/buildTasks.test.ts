@@ -201,6 +201,28 @@ describe('buildTasks', () => {
       );
       assert.strictEqual(config.environment, undefined);
     });
+
+    it('drops exported bash functions (BASH_FUNC_*%%) - their value can contain a literal ${...} VS Code misreads as a launch-config variable reference', () => {
+      // e.g. conda/miniconda's shell hook exports a `which` wrapper whose
+      // body is literally `() {  ( alias; eval ${which_declare} ) | ... }` -
+      // VS Code's debug config resolver scans every string value for `${...}`
+      // to substitute and throws "Invalid variable reference" on it.
+      process.env['BASH_FUNC_which%%'] =
+        '() {  ( alias; eval ${which_declare} ) | /usr/bin/which --tty-only --read-alias --read-functions --show-tilde --show-dot $@\n}';
+      try {
+        const config = createTrickDebugConfig(
+          '/ws/trick_sims/SIM_robot',
+          'S_main_Linux_13.3_x86_64.exe',
+          'RUN_test/input.py',
+          '/opt/trick'
+        );
+        assert.ok(
+          !config.environment.some((e: { name: string }) => e.name === 'BASH_FUNC_which%%')
+        );
+      } finally {
+        delete process.env['BASH_FUNC_which%%'];
+      }
+    });
   });
 
   describe('findSimExecutable, listInputFiles, inputFileForActiveFile', () => {
