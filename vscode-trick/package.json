@@ -21,7 +21,6 @@
     "Snippets"
   ],
   "activationEvents": [
-    "onLanguage:trick-sdefine",
     "workspaceContains:**/S_overrides.mk",
     "workspaceContains:**/S_define"
   ],
@@ -40,15 +39,18 @@
       "trick": [
         {
           "id": "trickCommands",
-          "name": "Commands"
+          "name": "Commands",
+          "icon": "$(list-unordered)"
         },
         {
           "id": "trickSims",
-          "name": "Sims"
+          "name": "Sims",
+          "icon": "$(broadcast)"
         },
         {
           "id": "trickSimsConnected",
-          "name": "Connected"
+          "name": "Connected",
+          "icon": "$(plug)"
         }
       ]
     },
