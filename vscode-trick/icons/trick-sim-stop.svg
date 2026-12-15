@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <!-- Connected sims view's inline "Stop" button. Red, for "stop/danger" -
+       see trick-build.svg's comment for the shared palette. -->
+  <rect x="3" y="3" width="10" height="10" rx="1.5" fill="#f85149" />
+</svg>

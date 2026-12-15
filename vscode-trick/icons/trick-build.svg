@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <!-- "Trick: Build Current Sim" icon. Amber, for "in progress/compiling" -
+       part of a small semantic palette shared across the action-button
+       icons in this directory: green (trick-run.svg, trick-debug.svg) =
+       go, amber (here) = build, blue (trick-sim-freeze.svg) = paused, red
+       (trick-sim-stop.svg) = stop. A hex-nut rather than a literal
+       wrench/hammer - easier to render precisely as a plain SVG path+mask
+       than a recognizable tool silhouette at 16x16. -->
+  <mask id="trick-build-hole">
+    <rect width="16" height="16" fill="#ffffff" />
+    <circle cx="8" cy="8" r="2.2" fill="#000000" />
+  </mask>
+  <path d="M8 2 L13.2 5 L13.2 11 L8 14 L2.8 11 L2.8 5 Z" fill="#d29922" mask="url(#trick-build-hole)" />
+</svg>

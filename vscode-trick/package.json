@@ -129,12 +129,18 @@
       {
         "command": "trick.buildCurrentSim",
         "title": "Trick: Build Current Sim",
-        "icon": "$(tools)"
+        "icon": {
+          "light": "./icons/trick-build.svg",
+          "dark": "./icons/trick-build.svg"
+        }
       },
       {
         "command": "trick.runCurrentSim",
         "title": "Trick: Run Current Sim",
-        "icon": "$(play)"
+        "icon": {
+          "light": "./icons/trick-run.svg",
+          "dark": "./icons/trick-run.svg"
+        }
       },
       {
         "command": "trick.debugCurrentSim",
@@ -166,17 +172,26 @@
       {
         "command": "trick.sims.run",
         "title": "Run",
-        "icon": "$(debug-start)"
+        "icon": {
+          "light": "./icons/trick-run.svg",
+          "dark": "./icons/trick-run.svg"
+        }
       },
       {
         "command": "trick.sims.freeze",
         "title": "Freeze",
-        "icon": "$(debug-pause)"
+        "icon": {
+          "light": "./icons/trick-sim-freeze.svg",
+          "dark": "./icons/trick-sim-freeze.svg"
+        }
       },
       {
         "command": "trick.sims.stop",
         "title": "Stop",
-        "icon": "$(debug-stop)"
+        "icon": {
+          "light": "./icons/trick-sim-stop.svg",
+          "dark": "./icons/trick-sim-stop.svg"
+        }
       },
       {
         "command": "trick.sims.addWatch",
