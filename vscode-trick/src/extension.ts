@@ -391,7 +391,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // rather than a tooltip on the "Trick" title text itself). Refreshed on
   // the same signals as the status bar above, since both report on the same
   // underlying TRICK_HOME/sim-config resolution.
-  const commandsTreeProvider = new TrickCommandsTreeProvider(simConfigs, context.extension.packageJSON);
+  const commandsTreeProvider = new TrickCommandsTreeProvider(
+    simConfigs,
+    context.extension.packageJSON,
+    context.extensionUri
+  );
   context.subscriptions.push({ dispose: () => commandsTreeProvider.dispose() });
   const commandsTreeView = vscode.window.createTreeView('trickCommands', { treeDataProvider: commandsTreeProvider });
   context.subscriptions.push(commandsTreeView);

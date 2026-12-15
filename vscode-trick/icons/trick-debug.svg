@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <!-- Editor-title/context-menu/command-palette icon for "Trick: Debug Current
+       Sim". Unlike the activity bar icon (trick-activity.svg, a monochrome
+       alpha mask VS Code tints to the theme's foreground), a command icon
+       given as an image path renders in whatever colors the image itself
+       has - so this is a plain green bug, rather than a $(debug-alt) codicon
+       reference, which VS Code would otherwise render in the same
+       monochrome foreground as every other toolbar icon. Green to read as
+       "go"/debug-start at a glance, distinct from the Run button's neutral
+       $(play) next to it. -->
+  <g fill="none" stroke="#3fb950" stroke-width="1.1" stroke-linecap="round">
+    <!-- antennae -->
+    <path d="M6 3 L5 1.3 M10 3 L11 1.3" />
+    <!-- legs -->
+    <path d="M3.3 6 L1.3 5 M3.3 8 L1 8 M3.3 10 L1.3 11" />
+    <path d="M12.7 6 L14.7 5 M12.7 8 L15 8 M12.7 10 L14.7 11" />
+  </g>
+  <circle cx="8" cy="4.2" r="1.6" fill="#3fb950" />
+  <rect x="4.2" y="5.6" width="7.6" height="8.4" rx="3.8" fill="#3fb950" />
+  <line x1="8" y1="6" x2="8" y2="13.6" stroke="#1f2328" stroke-width="0.6" />
+</svg>

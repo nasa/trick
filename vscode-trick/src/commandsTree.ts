@@ -17,11 +17,20 @@ interface HomeNode {
   kind: 'home';
 }
 
+// A command's package.json icon is either a codicon reference (e.g.
+// "$(play)" - rendered in the theme's monochrome foreground everywhere it's
+// used) or a light/dark image pair (e.g. trick-debug.svg's green bug -
+// rendered in whatever colors the image itself has). Carried through as-is
+// rather than normalized at discovery time, since the two need different
+// vscode.TreeItem.iconPath shapes (ThemeIcon vs. file Uris) in
+// commandTreeItem below.
+type CommandIcon = string | { light: string; dark: string };
+
 interface CommandNode {
   kind: 'command';
   id: string;
   title: string;
-  icon?: string;
+  icon?: CommandIcon;
 }
 
 export type CommandsTreeNode = HomeNode | CommandNode;
@@ -29,7 +38,7 @@ export type CommandsTreeNode = HomeNode | CommandNode;
 interface PackageJsonCommand {
   command: string;
   title: string;
-  icon?: string;
+  icon?: CommandIcon;
 }
 
 /** Every contributed command whose title starts with "Trick:", in package.json declaration order - so a new command shows up here automatically with no second list to keep in sync. Internal commands (e.g. the ones backing the Sims/Connected views' inline buttons) are deliberately titled without that prefix for exactly this reason. */
@@ -41,7 +50,7 @@ function discoverCommands(packageJSON: { contributes?: { commands?: PackageJsonC
       kind: 'command',
       id: c.command,
       title: c.title,
-      icon: c.icon?.replace(/^\$\(|\)$/g, ''),
+      icon: c.icon,
     }));
 }
 
@@ -98,7 +107,12 @@ export class TrickCommandsTreeProvider implements vscode.TreeDataProvider<Comman
 
   constructor(
     private readonly simConfigs: SimConfigProvider,
-    packageJSON: { contributes?: { commands?: PackageJsonCommand[] } }
+    packageJSON: { contributes?: { commands?: PackageJsonCommand[] } },
+    // Needed to resolve a file-icon command's package.json-relative light/dark
+    // paths (e.g. "./icons/trick-debug.svg") to real vscode.Uris - a codicon
+    // command icon needs no such resolution, but we don't know which kind
+    // we'll see until discoverCommands runs.
+    private readonly extensionUri: vscode.Uri
   ) {
     this.commandNodes = discoverCommands(packageJSON);
   }
@@ -128,8 +142,13 @@ export class TrickCommandsTreeProvider implements vscode.TreeDataProvider<Comman
     item.command = { command: node.id, title: node.title };
     const description = COMMAND_DESCRIPTIONS[node.id];
     item.tooltip = description ? new vscode.MarkdownString(`**${node.title}**\n\n${description}`) : node.title;
-    if (node.icon) {
-      item.iconPath = new vscode.ThemeIcon(node.icon);
+    if (typeof node.icon === 'string') {
+      item.iconPath = new vscode.ThemeIcon(node.icon.replace(/^\$\(|\)$/g, ''));
+    } else if (node.icon) {
+      item.iconPath = {
+        light: vscode.Uri.joinPath(this.extensionUri, node.icon.light),
+        dark: vscode.Uri.joinPath(this.extensionUri, node.icon.dark),
+      };
     }
     return item;
   }

@@ -139,7 +139,10 @@
       {
         "command": "trick.debugCurrentSim",
         "title": "Trick: Debug Current Sim",
-        "icon": "$(debug-alt)"
+        "icon": {
+          "light": "./icons/trick-debug.svg",
+          "dark": "./icons/trick-debug.svg"
+        }
       },
       {
         "command": "trick.commands.refreshView",
