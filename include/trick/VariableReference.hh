@@ -81,6 +81,7 @@ namespace Trick {
 
         bool _staged;
         bool _write_ready;
+        bool _truncation_warned; // -- a string value longer than MAX_ARRAY_LENGTH has already been reported
 
         void *_stage_buffer;
         void *_write_buffer;  

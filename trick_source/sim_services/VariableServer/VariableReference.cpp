@@ -63,7 +63,11 @@ REF2* make_time_ref(double * time) {
     return new_ref;
 }
 
-Trick::VariableReference::VariableReference(std::string var_name, double* time) : _staged(false), _write_ready(false) {
+Trick::VariableReference::VariableReference(std::string var_name, double* time)
+    : _staged(false)
+    , _write_ready(false)
+    , _truncation_warned(false)
+{
     if (var_name != "time") {
         ASSERT(0);
     }
@@ -88,8 +92,11 @@ Trick::VariableReference::VariableReference(std::string var_name, double* time) 
     _name = _var_info->reference;
 }
 
-Trick::VariableReference::VariableReference(std::string var_name) : _staged(false), _write_ready(false) {
-
+Trick::VariableReference::VariableReference(std::string var_name)
+    : _staged(false)
+    , _write_ready(false)
+    , _truncation_warned(false)
+{
     if (var_name == "time") {
         ASSERT(0);
     } else {
@@ -344,11 +351,24 @@ int Trick::VariableReference::stageValue(bool validate_address) {
     }
 
     // handle c++ string and char*
+    // The stage and write buffers are MAX_ARRAY_LENGTH bytes. 
+    // A longer value is truncated with a warning, keeping its terminator, 
+    // so the copy below never writes past the end of the buffer.
+    bool truncated = false;
     if ( _trick_type == TRICK_STRING ) {
         if (_address == NULL) {
             _size = 0 ;
         } else {
-            _size = strlen((char*)_address) + 1 ;
+            size_t full_size = strlen((char*)_address) + 1;
+            if (full_size > MAX_ARRAY_LENGTH)
+            {
+                truncated = true;
+                _size     = MAX_ARRAY_LENGTH;
+            }
+            else
+            {
+                _size = (int)full_size;
+            }
         }
     }
     // handle c++ wstring and wchar_t*
@@ -356,11 +376,37 @@ int Trick::VariableReference::stageValue(bool validate_address) {
         if (_address == NULL) {
             _size = 0 ;
         } else {
-            _size = (wcslen((wchar_t *)_address) + 1) * sizeof(wchar_t);
+            size_t full_size = (wcslen((wchar_t*)_address) + 1) * sizeof(wchar_t);
+            if (full_size > MAX_ARRAY_LENGTH)
+            {
+                truncated = true;
+                _size     = (MAX_ARRAY_LENGTH / sizeof(wchar_t)) * sizeof(wchar_t);
+            }
+            else
+            {
+                _size = (int)full_size;
+            }
         }
     }
     if(_address != NULL) {
         memcpy( _stage_buffer , _address , _size ) ;
+        if (truncated)
+        {
+            if (_trick_type == TRICK_WSTRING)
+            {
+                ((wchar_t*)_stage_buffer)[_size / sizeof(wchar_t) - 1] = L'\0';
+            }
+            else
+            {
+                ((char*)_stage_buffer)[_size - 1] = '\0';
+            }
+            if (!_truncation_warned)
+            {
+                _truncation_warned = true;
+                message_publish(MSG_WARNING, "Variable Server: value of %s exceeds %d bytes and is truncated.\n",
+                                getName().c_str(), MAX_ARRAY_LENGTH);
+            }
+        }
     }
 
     _staged = true;

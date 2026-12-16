@@ -97,6 +97,76 @@ TEST_F(VariableReference_test, writeValueAscii_fails_if_not_write_ready) {
     EXPECT_EQ(ref.writeValueAscii(ss), -1);
 }
 
+TEST_F(VariableReference_test, stageValue_truncates_long_std_string)
+{
+    // ARRANGE
+    // Register the variable while it is short, then grow it past the staging buffer
+    std::string test_a = "short";
+    (void)memmgr->declare_extern_var(&test_a, "std::string test_a");
+    Trick::VariableReference ref("test_a");
+    test_a.assign(5000, 'A');
+    std::stringstream ss;
+
+    // ACT
+    ref.stageValue();
+    ref.prepareForWrite();
+    ref.writeValueAscii(ss);
+
+    // ASSERT
+    EXPECT_EQ(ref.getSizeBinary(), MAX_ARRAY_LENGTH);
+    EXPECT_EQ(ss.str(), std::string(MAX_ARRAY_LENGTH - 1, 'A'));
+}
+
+TEST_F(VariableReference_test, stageValue_truncates_long_char_ptr)
+{
+    // ARRANGE
+    char* test_a = strdup("short");
+    (void)memmgr->declare_extern_var(&test_a, "char * test_a");
+    Trick::VariableReference ref("test_a");
+    free(test_a);
+    test_a = (char*)malloc(5001);
+    memset(test_a, 'B', 5000);
+    test_a[5000] = '\0';
+    std::stringstream ss;
+
+    // ACT
+    ref.stageValue();
+    ref.prepareForWrite();
+    ref.writeValueAscii(ss);
+
+    // ASSERT
+    EXPECT_EQ(ref.getSizeBinary(), MAX_ARRAY_LENGTH);
+    EXPECT_EQ(ss.str(), std::string(MAX_ARRAY_LENGTH - 1, 'B'));
+    free(test_a);
+}
+
+TEST_F(VariableReference_test, stageValue_truncates_long_wchar_ptr)
+{
+    // ARRANGE
+    TestObject obj;
+    (void)memmgr->declare_extern_var(&obj, "TestObject obj");
+    const int len = 2000;
+    obj.wchar_str = (wchar_t*)malloc(sizeof(wchar_t) * (len + 1));
+    for (int i = 0; i < len; i++)
+    {
+        obj.wchar_str[i] = L'C';
+    }
+    obj.wchar_str[len] = L'\0';
+    Trick::VariableReference ref("obj.wchar_str");
+    std::stringstream ss;
+
+    // ACT
+    ref.stageValue();
+    ref.prepareForWrite();
+    ref.writeValueAscii(ss);
+
+    // ASSERT
+    const int max_wchars = MAX_ARRAY_LENGTH / sizeof(wchar_t);
+    EXPECT_EQ(ref.getSizeBinary(), max_wchars * (int)sizeof(wchar_t));
+    EXPECT_EQ(ss.str(), std::string(max_wchars - 1, 'C'));
+    free(obj.wchar_str);
+}
+
 TEST_F(VariableReference_test, var_does_not_exist) {
     // ARRANGE
     Trick::VariableReference ref("no_such_var");
