@@ -351,8 +351,8 @@ int Trick::VariableReference::stageValue(bool validate_address) {
     }
 
     // handle c++ string and char*
-    // The stage and write buffers are MAX_ARRAY_LENGTH bytes. 
-    // A longer value is truncated with a warning, keeping its terminator, 
+    // The stage and write buffers are MAX_ARRAY_LENGTH bytes.
+    // A longer value is truncated with a warning, keeping its terminator,
     // so the copy below never writes past the end of the buffer.
     bool truncated = false;
     if ( _trick_type == TRICK_STRING ) {
