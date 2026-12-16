@@ -122,43 +122,70 @@ export function findSimExecutable(simRoot: string): string | undefined {
 // forward-slashed, since that's also what the sim's own command line expects
 // - see Running-a-Simulation.md). A RUN_ directory commonly has more than one
 // .py file (e.g. input.py alongside a unit_test.py), so this can't assume a
-// fixed input.py name either.
+// fixed input.py name either. RUN_ directories aren't required to sit right
+// under simRoot - sims commonly group most of theirs under a studies/
+// subdirectory (see the SET_* layout in
+// docs/documentation/building_a_simulation/Simulation-Definition-File.md) -
+// so this walks the whole sim tree rather than just simRoot's direct children.
 export function listInputFiles(simRoot: string): string[] {
-  let entries: fs.Dirent[];
-  try {
-    entries = fs.readdirSync(simRoot, { withFileTypes: true });
-  } catch {
-    return [];
-  }
   const files: string[] = [];
-  for (const entry of entries) {
-    if (!entry.isDirectory() || !entry.name.startsWith('RUN_')) {
-      continue;
-    }
-    let runEntries: string[];
+  function walk(dir: string, relDir: string): void {
+    let entries: fs.Dirent[];
     try {
-      runEntries = fs.readdirSync(path.join(simRoot, entry.name));
+      entries = fs.readdirSync(dir, { withFileTypes: true });
     } catch {
-      continue;
+      return;
     }
-    for (const file of runEntries) {
-      if (file.endsWith('.py')) {
-        files.push(`${entry.name}/${file}`);
+    for (const entry of entries) {
+      if (!entry.isDirectory()) {
+        continue;
       }
+      // Skip trick-CP's own build output and VCS metadata - never where a
+      // RUN_ directory lives, and build/ in particular can be large.
+      if (entry.name === 'build' || entry.name === '.git') {
+        continue;
+      }
+      const entryRel = relDir ? `${relDir}/${entry.name}` : entry.name;
+      if (entry.name.startsWith('RUN_')) {
+        let runEntries: string[];
+        try {
+          runEntries = fs.readdirSync(path.join(dir, entry.name));
+        } catch {
+          continue;
+        }
+        for (const file of runEntries) {
+          if (file.endsWith('.py')) {
+            files.push(`${entryRel}/${file}`);
+          }
+        }
+        // RUN_ directories don't nest further RUN_ directories.
+        continue;
+      }
+      walk(path.join(dir, entry.name), entryRel);
     }
   }
+  walk(simRoot, '');
   return files.sort();
 }
 
 // If the active file is itself a RUN_*/*.py, running it directly (no picker)
 // covers the common flow of editing an input file and running it right away.
+// The RUN_ directory can be any number of levels below simRoot (e.g. under a
+// studies/ subdirectory - see listInputFiles above), so this only requires
+// the immediate parent directory to start with RUN_, not that it's simRoot's
+// direct child.
 export function inputFileForActiveFile(simRoot: string, fsPath: string): string | undefined {
   const rel = path.relative(simRoot, fsPath);
   if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
     return undefined;
   }
   const parts = rel.split(path.sep);
-  if (parts.length !== 2 || !parts[0].startsWith('RUN_') || !parts[1].endsWith('.py')) {
+  if (parts.length < 2) {
+    return undefined;
+  }
+  const runDir = parts[parts.length - 2];
+  const fileName = parts[parts.length - 1];
+  if (!runDir.startsWith('RUN_') || !fileName.endsWith('.py')) {
     return undefined;
   }
   return parts.join('/');
