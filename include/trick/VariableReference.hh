@@ -23,7 +23,7 @@ namespace Trick {
         explicit VariableReference(std::string var_name);
 
         // Special constructor to deal with time
-        explicit VariableReference(std::string var_name, double* time);
+        VariableReference(std::string var_name, double* time);
 
         ~VariableReference();
 

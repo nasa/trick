@@ -175,12 +175,17 @@ namespace Trick {
 
         void set_S_main_name(std::string name);    /**< \n trick_units(--) */
 
+        MonteSlave()
+            : MonteSlave("localhost")
+        {
+        }
+
         /**
          * Constructs a MonteSlave with the specified machine name.
          *
          * @param name the slave's machine's name
          */
-        explicit MonteSlave(std::string name = "localhost")
+        explicit MonteSlave(std::string name)
             : id(0)
             , state(MC_UNINITIALIZED)
             , port(0)
