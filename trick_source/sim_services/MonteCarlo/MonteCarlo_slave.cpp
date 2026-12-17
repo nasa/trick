@@ -1,8 +1,10 @@
-
 #include "trick/MonteCarlo.hh"
+
 #include "trick/message_proto.h"
 #include "trick/message_type.h"
 #include "trick/tc_proto.h"
+
+#include <arpa/inet.h>
 
 /** @par Detailed Design: */
 int Trick::MonteCarlo::execute_as_slave() {
@@ -20,6 +22,18 @@ int Trick::MonteCarlo::execute_as_slave() {
                                 machine_name.c_str(), slave_id) ;
             }
             slave_shutdown();
+        }
+        /** <li> Only the master may dispatch work. Drop connections from any other address
+                 unless the user has disabled this check with #verify_master_addr. */
+        if (verify_master_addr && connection_device.client_addr.s_addr != master_addr.s_addr)
+        {
+            if (verbosity >= MC_ERROR)
+            {
+                message_publish(MSG_ERROR, "Monte [%s:%d] Rejected connection from %s: not the Master.\n",
+                                machine_name.c_str(), slave_id, inet_ntoa(connection_device.client_addr));
+            }
+            tc_disconnect(&connection_device);
+            continue;
         }
         int command;
         if (tc_read(&connection_device, (char *)&command, (int)sizeof(command)) != (int)sizeof(command)) {

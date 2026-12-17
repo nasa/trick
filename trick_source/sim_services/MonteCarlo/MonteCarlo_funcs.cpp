@@ -49,6 +49,13 @@ bool Trick::MonteCarlo::get_localhost_as_remote() {
     return localhost_as_remote;
 }
 
+void Trick::MonteCarlo::set_verify_master_addr(bool in_verify_master_addr)
+{
+    this->verify_master_addr = in_verify_master_addr;
+}
+
+bool Trick::MonteCarlo::get_verify_master_addr() { return verify_master_addr; }
+
 void Trick::MonteCarlo::set_custom_slave_dispatch(bool in_custom_slave_dispatch) {
     this->custom_slave_dispatch = in_custom_slave_dispatch;
 }

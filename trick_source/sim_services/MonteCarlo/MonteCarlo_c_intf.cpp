@@ -52,6 +52,23 @@ extern "C" int mc_get_localhost_as_remote(void) {
     return 0 ;
 }
 
+extern "C" void mc_set_verify_master_addr(int verify_master_addr)
+{
+    if (the_mc != NULL)
+    {
+        the_mc->set_verify_master_addr(verify_master_addr);
+    }
+}
+
+extern "C" int mc_get_verify_master_addr(void)
+{
+    if (the_mc != NULL)
+    {
+        return the_mc->get_verify_master_addr();
+    }
+    return 0;
+}
+
 extern "C" void mc_set_custom_slave_dispatch(int custom_slave_dispatch) {
     if ( the_mc != NULL ) {
         the_mc->set_custom_slave_dispatch(custom_slave_dispatch);

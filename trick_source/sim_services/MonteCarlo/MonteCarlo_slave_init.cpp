@@ -1,12 +1,16 @@
-
-#include <sys/stat.h>
-#include <libgen.h>
-
 #include "trick/MonteCarlo.hh"
+
 #include "trick/command_line_protos.h"
 #include "trick/message_proto.h"
 #include "trick/message_type.h"
 #include "trick/tc_proto.h"
+
+#include <cerrno>
+#include <cstring>
+#include <libgen.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
 
 /** @par Detailed Design: */
 int Trick::MonteCarlo::slave_init() {
@@ -45,6 +49,21 @@ int Trick::MonteCarlo::slave_init() {
     if (verbosity >= MC_ALL) {
         message_publish(MSG_INFO, "Monte [%s:%d] Making initial connection with Master.\n",
                         machine_name.c_str(), slave_id) ;
+    }
+
+    /** <li> Record the master's address. execute_as_slave only accepts run dispatches from this address. */
+    struct sockaddr_in master_sockaddr;
+    socklen_t master_sockaddr_len = sizeof(master_sockaddr);
+    memset(&master_sockaddr, 0, sizeof(master_sockaddr));
+    if (getpeername(connection_device.socket, (struct sockaddr*)&master_sockaddr, &master_sockaddr_len) == 0)
+    {
+        master_addr = master_sockaddr.sin_addr;
+    }
+    else if (verify_master_addr && verbosity >= MC_ERROR)
+    {
+        message_publish(MSG_ERROR,
+                        "Monte [%s:%d] Unable to determine Master address: %s. All run dispatches will be rejected.\n",
+                        machine_name.c_str(), slave_id, strerror(errno));
     }
 
     int id = htonl(slave_id);

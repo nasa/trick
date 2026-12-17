@@ -181,6 +181,17 @@ trick_mc.mc.add_slave(slave)
 ```
 
 If you're curious about the last time, we are calling the `add_slave` function of the [`MonteCarlo`](https://github.com/nasa/trick/blob/master/include/trick/MonteCarlo.hh) instance (`mc`) of the [`MonteCarloSimObject`](https://github.com/nasa/trick/blob/master/share/trick/sim_objects/default_trick_sys.sm) instance (`trick_mc`).
+
+### Verify Master Address Option
+Each slave listens on a port for run dispatches from the master. By default, a slave records the master's address when it first connects to the master and rejects any connection to that port from a different address. Rejected connections are logged at the error verbosity level and the slave continues waiting for the master.
+
+```python
+trick.mc_set_verify_master_addr(True)  # default
+trick.mc_set_verify_master_addr(False)
+```
+
+Disable this check if the master reaches the slaves through a different network interface than the one the slaves use to reach the master, for example a master with one address on the cluster network and another on a different network. In that case the slave sees the master's dispatch connections arriving from an address it does not recognize and rejects every run. The check runs on the slave, so the option must be set in the input file the slaves execute. By default that is the same input file given to the master. If you use a custom slave dispatch that launches slaves with a different input file, set the option there.
+
 ## Notes
 1. [SSH](https://en.wikipedia.org/wiki/Secure_Shell) is is the default remote shell.
 1. Each slave will work in parallel with other slaves, greatly reducing the computation time of a Monte Carlo.
@@ -253,5 +264,7 @@ trick.mc_function_name(function_parameter, "function_parameter2", . . .)
 | mc\_stop\_slave						| Stops the specified slave.																																										|
 | mc\_write								| Gets the connection device and writes the user specified buffer into it.																															|
 | mc\_is\_slave							| Returns a boolean integer indicating if the current executive is running as a slave.																												|
+| mc\_get\_verify\_master\_addr		| Returns a boolean integer indicating if slaves reject dispatch connections that do not come from the master's address. Defaults to true.											|
+| mc\_set\_verify\_master\_addr		| Sets the boolean integer indicating if slaves reject dispatch connections that do not come from the master's address. Defaults to true.												|
 
 [Continue to Master Slave](Master-Slave)
