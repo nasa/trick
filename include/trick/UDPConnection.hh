@@ -15,7 +15,7 @@ namespace Trick {
         public:
 
             UDPConnection ();
-            UDPConnection (SystemInterface * system_interface);
+            explicit UDPConnection(SystemInterface* system_interface);
 
             int start() override;
 

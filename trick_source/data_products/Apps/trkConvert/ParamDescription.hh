@@ -11,6 +11,6 @@ struct ParamDescription {
     int32_t dataSize;
 
     ParamDescription(){}
-    ParamDescription(FILE* fp);
+    explicit ParamDescription(FILE* fp);
 };
 #endif

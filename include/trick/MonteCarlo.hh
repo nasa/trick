@@ -80,12 +80,14 @@ namespace Trick {
          *
          * @param id unique indentifier
          */
-        MonteRun(unsigned int in_id) :
-            id(in_id),
-            num_tries(0),
-            start_time(0),
-            end_time(0),
-            exit_status(MC_RUN_INCOMPLETE) {}
+        explicit MonteRun(unsigned int in_id)
+            : id(in_id)
+            , num_tries(0)
+            , start_time(0)
+            , end_time(0)
+            , exit_status(MC_RUN_INCOMPLETE)
+        {
+        }
 
         /* return exit status string that matches enum value */
         const char* exit_status_string() const;
@@ -173,21 +175,27 @@ namespace Trick {
 
         void set_S_main_name(std::string name);    /**< \n trick_units(--) */
 
+        MonteSlave()
+            : MonteSlave("localhost")
+        {
+        }
+
         /**
          * Constructs a MonteSlave with the specified machine name.
          *
          * @param name the slave's machine's name
          */
-        MonteSlave(std::string name = "localhost") :
-            id(0),
-            state(MC_UNINITIALIZED),
-            port(0),
-            current_run(NULL),
-            num_dispatches(0),
-            num_results(0),
-            cpu_time(0),
-            remote_shell(Trick::TRICK_SSH),
-            multiplier(1) {
+        explicit MonteSlave(std::string name)
+            : id(0)
+            , state(MC_UNINITIALIZED)
+            , port(0)
+            , current_run(NULL)
+            , num_dispatches(0)
+            , num_results(0)
+            , cpu_time(0)
+            , remote_shell(Trick::TRICK_SSH)
+            , multiplier(1)
+        {
             if (name.empty()) {
                 machine_name = "localhost";
             }
@@ -195,7 +203,6 @@ namespace Trick {
                 machine_name = name;
             }
         }
-
     };
 
     /**

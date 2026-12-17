@@ -15,7 +15,7 @@ namespace Trick {
     class MulticastGroup : public UDPConnection {
         public:
             MulticastGroup();
-            MulticastGroup (SystemInterface * system_interface);
+            explicit MulticastGroup(SystemInterface* system_interface);
 
             virtual ~MulticastGroup();
             

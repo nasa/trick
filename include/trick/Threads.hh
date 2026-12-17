@@ -43,11 +43,15 @@ namespace Trick {
     class Threads : public Trick::ThreadBase {
 
         public:
+            Threads()
+                : Threads(0)
+            {
+            }
 
             /**
              * This constructor initializes the member data and initializes the mutexes.
              */
-            Threads( int in_id = 0 , bool rt_nap = true) ;
+            explicit Threads(int in_id, bool rt_nap = true);
 
             /**
              * Sets the thread pthread ID.  Needed for the master thread that doesn't actually spawn a new thread.
