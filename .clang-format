@@ -1,5 +1,23 @@
 ---
-BasedOnStyle: WebKit
+# Explicit WebKit C/C++ defaults on top of LLVM so clang-format 21 (CI) and 22+
+# (macOS) agree. In 22+, BasedOnStyle: WebKit changed SpaceInEmptyBlock to
+# SpaceInEmptyBraces: Always and AlignTrailingComments.AlignPPAndNotPP to false.
+BasedOnStyle: LLVM
+
+# WebKit defaults (not overridden by Trick)
+AccessModifierOffset: -4
+AlignOperands: DontAlign
+AllowShortBlocksOnASingleLine: Empty
+BreakBeforeBinaryOperators: All
+BreakConstructorInitializers: BeforeComma
+Cpp11BracedListStyle: false
+FixNamespaceComments: false
+IndentWidth: 4
+PointerAlignment: Left
+SpaceBeforeCpp11BracedList: true
+SpaceInEmptyBlock: true
+
+# Trick overrides
 AlignAfterOpenBracket: Align
 AlignArrayOfStructures: Left
 AlignConsecutiveAssignments:
@@ -14,9 +32,8 @@ BreakBeforeBraces: Allman
 ColumnLimit: 120
 IncludeBlocks: Regroup
 IncludeCategories:
-  # Python.h must precede every other header, including the file's own. CPython defines
-  # feature macros and redefines them if a system header got there first. A negative
-  # priority is what sorts it ahead of the main-header group, which clang-format pins at 0.
+  # Python.h must be included before standard headers (including via the main
+  # header at priority 0) because it defines feature macros.
   - Regex: '^("|<)Python\.h("|>)$'
     Priority: -1
   - Regex: '^("|<)trick/'
