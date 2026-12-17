@@ -16,13 +16,17 @@ MVN_FLAGS = -Dcmake=false -DskipTests \
             -Daether.connector.http.retryHandler.count=5 \
             -Daether.connector.http.retryHandler.serviceUnavailable=429,500,502,503,504
 
-# A single bad download aborts Maven, so retry the whole invocation. Maven
-# Central rate-limits shared CI runner IPs (HTTP 429), and the limit persists
-# for a while, so wait longer before each retry: 30s, 60s, 120s.
+# A single bad download aborts Maven, so optionally retry the whole
+# invocation. Off by default (one attempt) because the loop retries on any
+# failure, including compile errors, and a developer should see those right
+# away. CI sets MVN_ATTEMPTS=4 in the workflow environment; developers on an
+# unreliable network can run "make MVN_ATTEMPTS=4".
+# Maven Central rate-limits shared CI runner IPs (HTTP 429), and the limit
+# persists for a while, so the wait doubles before each retry: 30s, 60s, 120s.
 # Maven caches a failed artifact lookup (.lastUpdated) and will not re-check
 # it for 24h, so retries pass -U to force a fresh check.
-MVN_ATTEMPTS = 4
-MVN_RETRY_WAIT = 30
+MVN_ATTEMPTS ?= 1
+MVN_RETRY_WAIT ?= 30
 
 all:
 	@echo "[32mBuilding java application...[0m"

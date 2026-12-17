@@ -21,6 +21,8 @@ jobs:
       TRICK_SYSTEM_LDFLAGS: "-fprofile-arcs -ftest-coverage -O0"
       TRICK_SYSTEM_CFLAGS: "-fprofile-arcs -ftest-coverage -fprofile-update=atomic -O0"
       TRICK_SYSTEM_CXXFLAGS: "-fprofile-arcs -ftest-coverage -fprofile-update=atomic -O0"
+      # Retry the Java build's Maven downloads (see trick_source/java/Makefile)
+      MVN_ATTEMPTS: 4
     steps:
       - name: Install Dependencies
         run: |

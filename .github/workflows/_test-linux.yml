@@ -13,6 +13,9 @@ jobs:
     name: ${{ matrix.cfg.os }} ${{ matrix.cfg.tag }}
     runs-on: ubuntu-latest
     container: docker://${{ matrix.cfg.image }}:${{ matrix.cfg.tag }}
+    env:
+      # Retry the Java build's Maven downloads (see trick_source/java/Makefile)
+      MVN_ATTEMPTS: 4
     strategy:
       fail-fast: false
       matrix:
