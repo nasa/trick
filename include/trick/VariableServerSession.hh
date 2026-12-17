@@ -12,6 +12,7 @@ PURPOSE: (Represent the state of a variable server connection.)
 #include "trick/variable_server_sync_types.h"
 
 #include <iostream>
+#include <pthread.h>
 #include <string>
 #include <vector>
 
