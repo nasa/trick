@@ -1,5 +1,31 @@
 # Changelog
 
+## [26.0.0](https://github.com/nasa/trick/compare/25.2.0...26.0.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* prevent unintended implicit construction of Trick objects ([#2303](https://github.com/nasa/trick/issues/2303))
+
+### Added
+
+* Add SECURITY.md for private bug reports ([#2318](https://github.com/nasa/trick/issues/2318)) ([be7aeb0](https://github.com/nasa/trick/commit/be7aeb05f413abc6786bd248b33178b89f8d7107))
+* Allow building with C++20+ ([#2302](https://github.com/nasa/trick/issues/2302)) ([e8dd015](https://github.com/nasa/trick/commit/e8dd01529739f6e7a2e6f85337c07145d7b9f0ba))
+* Check Monte Carlo master address on slave by default with option to disable ([#2315](https://github.com/nasa/trick/issues/2315)) ([67b1f06](https://github.com/nasa/trick/commit/67b1f06ccd80829e08bb9c137cc785ec55818574))
+
+
+### Fixed
+
+* Bound variable server string copies to the staging buffer size ([#2320](https://github.com/nasa/trick/issues/2320)) ([fd8741d](https://github.com/nasa/trick/commit/fd8741d60237bc49169f2c95aeff0b93e8654910))
+* **ci:** Stabilize clang-format across versions ([#2322](https://github.com/nasa/trick/issues/2322)) ([5ece3e3](https://github.com/nasa/trick/commit/5ece3e3bdb92cef4d9b9b021eecbd90489f41cda))
+* Improve input file detection in the SIM_ directories ([#2319](https://github.com/nasa/trick/issues/2319)) ([742454c](https://github.com/nasa/trick/commit/742454cdf6543a9e96b6f158708e2f548534aa98))
+* Package nested ER7 headers in Homebrew formula ([dc0133d](https://github.com/nasa/trick/commit/dc0133d90585f2dd13ccdfcfcd376b2464b1862e))
+
+
+### Changed
+
+* prevent unintended implicit construction of Trick objects ([#2303](https://github.com/nasa/trick/issues/2303)) ([3abc3e3](https://github.com/nasa/trick/commit/3abc3e3cd100dc5ced95d781014f1ed5f30328a1))
+
 ## [25.2.0] - 2026-12-10
 
 ### Added
