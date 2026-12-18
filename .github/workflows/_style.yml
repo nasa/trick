@@ -18,6 +18,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Restore Maven repository
+        id: maven-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-style-${{ hashFiles('trick_source/java/pom.xml') }}
+          restore-keys: maven-style-
+
       - name: Install tools
         run: |
           sudo apt-get update -qq
@@ -171,6 +179,13 @@ jobs:
             exit 1
           fi
           echo "All changed Java files are correctly formatted."
+
+      - name: Save Maven repository
+        uses: actions/cache/save@v4
+        if: success() && steps.maven-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}
 
       # TODO: Once the codebase is fully formatted, switch to whole-file checking:
       #

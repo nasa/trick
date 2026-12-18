@@ -21,6 +21,8 @@ jobs:
       TRICK_SYSTEM_LDFLAGS: "-fprofile-arcs -ftest-coverage -O0"
       TRICK_SYSTEM_CFLAGS: "-fprofile-arcs -ftest-coverage -fprofile-update=atomic -O0"
       TRICK_SYSTEM_CXXFLAGS: "-fprofile-arcs -ftest-coverage -fprofile-update=atomic -O0"
+      # Retry the Java build's Maven downloads (see trick_source/java/Makefile)
+      MVN_ATTEMPTS: 4
     steps:
       - name: Install Dependencies
         run: |
@@ -34,6 +36,13 @@ jobs:
             libgtest-dev libgmock-dev lcov
       - name: Checkout repository
         uses: actions/checkout@v7
+      - name: Restore Maven repository
+        id: maven-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-coverage-${{ hashFiles('trick_source/java/pom.xml') }}
+          restore-keys: maven-coverage-
       - name: Configure Trick
         run: |
           echo "MAKEFLAGS=-j$(nproc)" >> "$GITHUB_ENV"
@@ -41,6 +50,12 @@ jobs:
           ./configure
       - name: Build Trick
         run: make
+      - name: Save Maven repository
+        uses: actions/cache/save@v4
+        if: success() && steps.maven-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}
       - name: Generate Code Coverage
         run: |
           python3 -m venv share/trick/trickops/.venv
